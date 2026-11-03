@@ -9,6 +9,7 @@ import app.keyholm.keystore.StoreKeyKind
 import app.keyholm.store.encrypted.exceptions.StoreKeyLostException
 import app.keyholm.store.encrypted.exceptions.StoreKeyUnavailableException
 import app.keyholm.store.encrypted.exceptions.StoreLockedException
+import app.keyholm.util.logger
 import com.google.crypto.tink.KeysetHandle
 import com.google.crypto.tink.TinkProtoKeysetFormat
 import com.google.crypto.tink.aead.AeadConfig2026
@@ -24,6 +25,7 @@ import javax.crypto.spec.SecretKeySpec
 private const val SALT_BYTES = 32
 private const val AES = "AES"
 private val DEVICE_PREFIX = "keyholm.app/v1/device".encodeToByteArray()
+private val PASSWORD_PREFIX = "keyholm.app/v1/password".encodeToByteArray()
 private val KEYSET_AAD = "keyholm.app/v1/keyset".encodeToByteArray()
 
 // Wraps DEKs under HMAC(keystore key, prefix ‖ salt)
@@ -31,22 +33,39 @@ internal class DekWrapper(
     private val hmacKey: StoreHmacKeyManager,
     private val dispatcher: CoroutineDispatcher,
 ) {
+    private val log = logger()
     private val random = SecureRandom()
 
-    fun generateDeviceKey() = hmacKey.generate(StoreKeyKind.Basic)
+    fun generateKey(kind: StoreKeyKind) = hmacKey.generate(kind)
+
+    fun deleteKey(kind: StoreKeyKind) {
+        try {
+            hmacKey.delete(kind)
+        } catch (e: java.security.KeyStoreException) {
+            log.w(e) { "couldn't delete the old store key" }
+        }
+    }
 
     fun newSalt(): ByteString = ByteString.copyFrom(ByteArray(SALT_BYTES).also(random::nextBytes))
 
-    suspend fun key(salt: ByteString): SecretKey =
+    suspend fun derive(
+        kind: StoreKeyKind,
+        input: ByteArray,
+    ): SecretKey =
         withContext(dispatcher) {
             try {
                 val hmac =
-                    when (val result = hmacKey.hmac(StoreKeyKind.Basic)) {
+                    when (val result = hmacKey.hmac(kind)) {
                         is StoreHmac.Available -> result.mac
-                        StoreHmac.KeyNotFound -> throw StoreKeyLostException(IllegalStateException("the device key doesn't exist"))
+                        StoreHmac.KeyNotFound -> throw StoreKeyLostException(IllegalStateException("the store key doesn't exist"))
                     }
-                hmac.update(DEVICE_PREFIX)
-                hmac.update(salt.toByteArray())
+                hmac.update(
+                    when (kind) {
+                        StoreKeyKind.Basic -> DEVICE_PREFIX
+                        StoreKeyKind.Password -> PASSWORD_PREFIX
+                    },
+                )
+                hmac.update(input)
                 SecretKeySpec(hmac.doFinal(), AES)
             } catch (e: KeyPermanentlyInvalidatedException) {
                 throw StoreKeyLostException(e)

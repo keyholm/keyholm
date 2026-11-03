@@ -7,8 +7,12 @@ derived from a device-bound, Android keystore HMAC key and a random salt.
 The DEK can be rotated from settings: a new DEK is added to the keyset, every store file is
 rewritten under it and the old DEK is then removed from the keyset.
 
-Currently there is no salt rotation functionality and no additional password
-feature but both are planned.
+The password is run through argon2id and mixed into the HMAC salt. Keyholm locks
+whenever the app leaves foreground except for when picking a passkey.
+After unlock, a foreground service is started in case the user picks a Keyholm
+passkey from the credential manager's list.
+
+Currently there is no salt rotation functionality.
 
 Together this means that the store files sit on the filesystem encrypted at rest with
 said DEK, which itself is protected by a key that never leaves secure

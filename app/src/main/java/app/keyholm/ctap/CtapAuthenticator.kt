@@ -8,6 +8,7 @@ import app.keyholm.ctap.handlers.authenticatorInfo
 import app.keyholm.pxp.ctap.PxpAuthenticator
 import app.keyholm.settings.Settings
 import app.keyholm.store.PasskeyRepository
+import app.keyholm.store.encrypted.StoreKeyRepository
 import app.keyholm.ui.pxp.CtapUi
 import kotlinx.coroutines.CoroutineDispatcher
 
@@ -17,8 +18,9 @@ internal class CtapAuthenticator(
     passkeyRepo: PasskeyRepository,
     ui: CtapUi,
     dispatcher: CoroutineDispatcher,
+    storeKeys: StoreKeyRepository,
 ) : PxpAuthenticator {
-    private val makeCredential = MakeCredentialHandler(context, settings, passkeyRepo, ui, dispatcher)
+    private val makeCredential = MakeCredentialHandler(context, settings, passkeyRepo, ui, dispatcher, storeKeys)
     private val getAssertion = GetAssertionHandler(context, settings, passkeyRepo, ui, dispatcher)
 
     // Clients time getInfo out quickly, so it can't wait for the user.

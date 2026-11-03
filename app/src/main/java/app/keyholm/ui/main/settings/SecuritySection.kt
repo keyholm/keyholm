@@ -16,12 +16,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.painterResource
 import app.keyholm.R
+import app.keyholm.settings.UnlockRequirement
 import app.keyholm.ui.common.Section
 import app.keyholm.ui.main.MainUiState
 import app.keyholm.ui.main.MainViewModel
 
-private const val LABEL_REQUIRE_UNLOCK = "Unlock to open Keyholm"
-private const val LABEL_REQUIRE_UNLOCK_SEE = "Unlock to see passkeys"
+private const val LABEL_REQUIRE_UNLOCK = "App lock"
+private const val LABEL_REQUIRE_UNLOCK_SEE = "Sign in lock"
 private const val DESCRIPTION_REQUIRE_UNLOCK = "Protects settings and the list of accounts."
 private const val DESCRIPTION_REQUIRE_UNLOCK_SEE = "Protects the list of accounts when authenticating."
 private const val LABEL_ADVANCED = "Advanced"
@@ -30,13 +31,19 @@ private const val LABEL_HIDE_ADVANCED = "Hide advanced security settings"
 private const val LABEL_ROTATE_DEK = "Rotate store encryption key"
 private const val DESCRIPTION_ROTATE_DEK =
     "Unlikely to be necessary. A compromised key is useless on data written after rotation."
+private const val DESCRIPTION_FORCED_BY_PASSWORD = "Always on while a password is set."
+
+private data class LockToggle(
+    val checked: Boolean,
+    val enabled: Boolean,
+    val onCheckedChange: (Boolean) -> Unit,
+)
 
 @Composable
 private fun LockRow(
     label: String,
     description: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
+    toggle: LockToggle,
     shape: Shape,
 ) {
     ListItem(
@@ -46,10 +53,7 @@ private fun LockRow(
             Text(description, style = MaterialTheme.typography.bodySmall)
         },
         trailingContent = {
-            Switch(
-                checked = checked,
-                onCheckedChange = onCheckedChange,
-            )
+            Switch(checked = toggle.checked, onCheckedChange = toggle.onCheckedChange, enabled = toggle.enabled)
         },
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         verticalAlignment = Alignment.CenterVertically,
@@ -65,22 +69,38 @@ internal fun SecuritySection(
     viewModel: MainViewModel,
 ) {
     var advancedExpanded by rememberSaveable { mutableStateOf(false) }
+    val app = uiState.settings.unlock.app
+    val passkeys = uiState.settings.unlock.passkeys
     Section(title = SECTION_TITLE_SECURITY) {
         item { shape ->
             LockRow(
                 LABEL_REQUIRE_UNLOCK,
-                DESCRIPTION_REQUIRE_UNLOCK,
-                uiState.settings.appLock,
-                viewModel.settings::setAppLock,
+                if (app == UnlockRequirement.Password) {
+                    "$DESCRIPTION_REQUIRE_UNLOCK\n$DESCRIPTION_FORCED_BY_PASSWORD"
+                } else {
+                    DESCRIPTION_REQUIRE_UNLOCK
+                },
+                LockToggle(
+                    checked = app != UnlockRequirement.None,
+                    enabled = app != UnlockRequirement.Password,
+                    viewModel.settings::setAppLock,
+                ),
                 shape,
             )
         }
         item { shape ->
             LockRow(
                 LABEL_REQUIRE_UNLOCK_SEE,
-                DESCRIPTION_REQUIRE_UNLOCK_SEE,
-                uiState.settings.requireUnlock,
-                viewModel.settings::setRequireUnlock,
+                if (passkeys == UnlockRequirement.Password) {
+                    "$DESCRIPTION_REQUIRE_UNLOCK_SEE\n$DESCRIPTION_FORCED_BY_PASSWORD"
+                } else {
+                    DESCRIPTION_REQUIRE_UNLOCK_SEE
+                },
+                LockToggle(
+                    checked = passkeys != UnlockRequirement.None,
+                    enabled = passkeys != UnlockRequirement.Password,
+                    viewModel.settings::setRequireUnlock,
+                ),
                 shape,
             )
         }

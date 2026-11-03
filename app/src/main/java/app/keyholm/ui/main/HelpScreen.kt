@@ -142,8 +142,15 @@ private val HELP_BODY_SECURITY =
     said DEK, which itself is protected by a key that never leaves secure
     hardware. Note that both the output of the HMAC and the DEK reside in process memory.
 
-    The security options and descriptions here are about protecting use of the app's interface as well as its metadata.
+    The security options and descriptions here are about protecting use of the app's interface.
     All the options in this section currently use non-cryptographic prompts to protect Keyholm and its UI.
+
+    Password protection is currently experimental. It uses a password instead of a prompt to protect the app
+    and the metadata. Keyholm runs the password through the argon2id KDF
+    and mixes the output into the aforementioned HMAC's salt. It generally only keeps the key in memory
+    while the app is open. When picking a passkey after unlocking a short-lived foreground service is started
+    to keep the key in memory in case a Keyholm entry is chosen.
+    Thus Keyholm enforces password protection as if both "Require unlock" settings were enabled.
     """.trimIndent()
 
 private val HELP_BODY_TRUST_BEHAVIOR =

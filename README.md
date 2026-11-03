@@ -50,6 +50,7 @@ Think of Keyholm as a way to activate the built-in security key on your phone.
 - supports `android-key` attestation
 - supports PRF extension
 - metadata/state encrypted at rest
+- password protection for Keyholm (experimental)
 - uses `QUERY_ALL_PACKAGES` in order to display icons for apps that were denied passkey usage
 - _account list_ export/import
   - for making it marginally easier to switch devices
@@ -130,13 +131,13 @@ mise exec -- gradle assembleStaging
 
 ### Settings
 
-Settings are protected by default by device credentials/biometrics so they
+Settings are protected by default by device credentials/biometrics/password so they
 cannot be modified through the app without authorization.
 
 ### Metadata
 
 Optionally, even _showing_ the accounts for a given site can be protected
-by credentials/biometrics.
+by credentials/biometrics/password.
 
 Keyholm's state is solely metadata about the keys it manages. That includes a
 list of users at RPs that the Keyholm user has access to.
@@ -162,6 +163,7 @@ Device credentials/biometrics are required by default to open Keyholm
 and can be required to even see the list of passkeys for a given site,
 so given simple physical access to the device, Keyholm UI protection
 is always at least device credential/biometrics.
+The app and its data can be also be protected with a password.
 
 #### Root
 
@@ -185,17 +187,9 @@ However, `root` cannot get to the passkey private key material or extract it.
 
 ### v1
 
-I'm planning one more big feature before v1.
-
 #### Security
 
-- Password protection **for Keyholm's UI**: this would protect Keyholm from being used,
-  given physical access, in spite of knowledge of device credential/biometrics access
-  as well as protect the metadata with the password.
-  Note that it's **not possible** to fully protect use of the keys themselves
-  from `root` with a password while also keeping them device-bound.
-  `root` access will ALWAYS remove any password protection to use of the keys
-  themselves.
+- Biometrics/device credential for store encryption
 
 #### NFC PXP initiation
 

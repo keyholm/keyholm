@@ -149,7 +149,9 @@ private fun PasskeyListContent(
         val passkeys = uiState.passkeys
         val placeholders = uiState.migrationPlaceholders
         if (passkeys !is Stored.Available || placeholders !is Stored.Available) {
-            item { LoadErrorCard(loadErrorMessage(passkeys, placeholders), Modifier.fillParentMaxSize()) }
+            if (passkeys !is Stored.Locked && placeholders !is Stored.Locked) {
+                item { LoadErrorCard(loadErrorMessage(passkeys, placeholders), Modifier.fillParentMaxSize()) }
+            }
             return@LazyColumn
         }
         if (passkeys.value.isEmpty() && placeholders.value.isEmpty()) {

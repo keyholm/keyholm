@@ -10,9 +10,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.window.SecureFlagPolicy
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.keyholm.iconpack.IconPack
@@ -21,6 +24,8 @@ import app.keyholm.pxp.PxpStage
 import app.keyholm.pxp.qr.PxpChannel
 import app.keyholm.pxp.qr.PxpQrPayload
 import app.keyholm.ui.common.CryptoPrompt
+import app.keyholm.ui.common.PasswordUnlock
+import app.keyholm.ui.common.Sheet
 import app.keyholm.ui.createpasskey.CreationOptionsSheet
 import app.keyholm.ui.theme.KeyholmTheme
 
@@ -141,5 +146,11 @@ private fun ChoiceSheets(
             onChoice = { pending.response.complete(it) },
             onDismiss = { pending.response.complete(null) },
         )
+    }
+    val password by choices.password.pending.collectAsStateWithLifecycle()
+    password?.let { pending ->
+        Sheet(onDismiss = { pending.response.complete(false) }, securePolicy = SecureFlagPolicy.SecureOn) {
+            PasswordUnlock(Modifier.fillMaxWidth()) { pending.response.complete(true) }
+        }
     }
 }

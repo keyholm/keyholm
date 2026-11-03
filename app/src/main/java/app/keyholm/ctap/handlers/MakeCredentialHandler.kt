@@ -27,6 +27,8 @@ import app.keyholm.store.PasskeyRecord
 import app.keyholm.store.PasskeyRepository
 import app.keyholm.store.RecordLifecycle
 import app.keyholm.store.anyExcluded
+import app.keyholm.store.encrypted.StoreKeyRepository
+import app.keyholm.store.encrypted.StoreStatus
 import app.keyholm.store.readStore
 import app.keyholm.ui.common.AuthenticatorsResolution
 import app.keyholm.ui.common.PromptResult
@@ -79,6 +81,7 @@ internal class MakeCredentialHandler(
     private val passkeyRepo: PasskeyRepository,
     private val ui: CtapUi,
     private val dispatcher: CoroutineDispatcher,
+    private val storeKeys: StoreKeyRepository,
 ) {
     private val log = logger()
     private val keys = CredentialKeyMaterial(dispatcher)
@@ -105,6 +108,13 @@ internal class MakeCredentialHandler(
             }
         val algorithms = offeredAlgorithms(request.algorithms)
         if (algorithms.isEmpty()) return Ctap2Response(Ctap2Status.UNSUPPORTED_ALGORITHM)
+        val open = storeKeys.status.first() == StoreStatus.Open || ui.choices.password.ask(Unit)
+        if (!open) return Ctap2Response(Ctap2Status.OPERATION_DENIED)
+        val stored = readStore { passkeyRepo.activePasskeys.first() }
+        if (stored == null) {
+            ui.report(CtapNotice.Read)
+            return Ctap2Response(Ctap2Status.OTHER)
+        }
         val options =
             CreationOptionsPrompt(
                 rpId = request.info.rp.id,
@@ -117,22 +127,10 @@ internal class MakeCredentialHandler(
         val choice =
             chooseCreationOptions.chooseIfNeeded(options)
                 ?: return Ctap2Response(Ctap2Status.OPERATION_DENIED)
-        return when (excluded(request)) {
-            null -> {
-                ui.report(CtapNotice.Read)
-                Ctap2Response(Ctap2Status.OTHER)
-            }
-
-            true -> {
-                confirmExcluded(request, choice, authenticators)
-            }
-
-            false -> {
-                when (val created = create(request, options, choice, authenticators)) {
-                    is Ctap2Result.Rejected -> Ctap2Response(created.status)
-                    is Ctap2Result.Ok -> authorizeOrDiscard(request, created.value)
-                }
-            }
+        if (stored.anyExcluded(request.info.rp.id, request.excludeIds)) return confirmExcluded(request, choice, authenticators)
+        return when (val created = create(request, options, choice, authenticators)) {
+            is Ctap2Result.Rejected -> Ctap2Response(created.status)
+            is Ctap2Result.Ok -> authorizeOrDiscard(request, created.value)
         }
     }
 
@@ -296,12 +294,6 @@ internal class MakeCredentialHandler(
                 settings.fallbackAlgorithm,
                 mlDsa,
             )
-    }
-
-    private suspend fun excluded(request: MakeCredentialRequest): Boolean? {
-        if (request.excludeIds.isEmpty()) return false
-        val stored = readStore { passkeyRepo.activePasskeys.first() } ?: return null
-        return stored.anyExcluded(request.info.rp.id, request.excludeIds)
     }
 }
 

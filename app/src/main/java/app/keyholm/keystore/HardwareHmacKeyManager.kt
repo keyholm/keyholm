@@ -10,7 +10,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.Mac
 import javax.crypto.SecretKey
 
-enum class StoreKeyKind { Basic }
+enum class StoreKeyKind { Basic, Password }
 
 sealed interface StoreHmac {
     class Available(
@@ -22,6 +22,8 @@ sealed interface StoreHmac {
 
 interface StoreHmacKeyManager {
     fun generate(kind: StoreKeyKind)
+
+    fun delete(kind: StoreKeyKind)
 
     fun hmac(kind: StoreKeyKind): StoreHmac
 }
@@ -38,6 +40,7 @@ class HardwareHmacKeyManager : StoreHmacKeyManager {
                     .apply {
                         when (kind) {
                             StoreKeyKind.Basic -> setUnlockedDeviceRequired(true)
+                            StoreKeyKind.Password -> setUnlockedDeviceRequired(true)
                         }
                     }.setIsStrongBoxBacked(strongBox)
                     .build()
@@ -53,6 +56,8 @@ class HardwareHmacKeyManager : StoreHmacKeyManager {
         }
     }
 
+    override fun delete(kind: StoreKeyKind) = keyStore.deleteEntry(alias(kind))
+
     override fun hmac(kind: StoreKeyKind): StoreHmac {
         val key = keyStore.getKey(alias(kind), null) as SecretKey? ?: return StoreHmac.KeyNotFound
         return StoreHmac.Available(Mac.getInstance(MAC_ALGORITHM_HMAC_SHA256).apply { init(key) })
@@ -64,6 +69,7 @@ class HardwareHmacKeyManager : StoreHmacKeyManager {
         private fun alias(kind: StoreKeyKind): String =
             when (kind) {
                 StoreKeyKind.Basic -> "store_device"
+                StoreKeyKind.Password -> "store_password"
             }
     }
 }

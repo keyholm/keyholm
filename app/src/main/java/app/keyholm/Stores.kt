@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import app.keyholm.settings.SETTINGS_STORE_NAME
 import app.keyholm.store.EncryptedStores
+import app.keyholm.store.encrypted.StoreKeyRepository
 import app.keyholm.store.proto.DeniedNativeAppsProto
 import app.keyholm.store.proto.MigrationPlaceholdersProto
 import app.keyholm.store.proto.PasskeyRecordsProto
@@ -16,6 +17,8 @@ class Stores(
     context: Context,
 ) {
     private val encryptedStores = EncryptedStores(context)
+
+    internal val storeKeys: StoreKeyRepository = encryptedStores.storeKeys
 
     val passkeys: DataStore<PasskeyRecordsProto> = encryptedStores.passkeys
 

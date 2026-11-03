@@ -32,8 +32,10 @@ import app.keyholm.ctap.CredentialId
 import app.keyholm.ctap.WebAuthnAlgorithm
 import app.keyholm.settings.Settings
 import app.keyholm.settings.SettingsRepository
+import app.keyholm.settings.UnlockRequirement
 import app.keyholm.store.PasskeyRepository
 import app.keyholm.store.PasskeySummary
+import app.keyholm.store.encrypted.StoreStatus
 import app.keyholm.store.readStore
 import app.keyholm.util.logger
 import app.keyholm.webauthn.CreationOptions
@@ -150,13 +152,17 @@ class Service internal constructor(
                         nativeAppTrust = settings.nativeAppTrust,
                     )
                 val summary =
-                    try {
-                        readStore { passkeyRepo.summary() }
-                    } finally {
-                        stores.close()
-                    } ?: run {
-                        callback.onResult(BeginCreateCredentialResponse(emptyList()))
-                        return@launch
+                    if (stores.storeKeys.status.first() == StoreStatus.Locked) {
+                        null
+                    } else {
+                        try {
+                            readStore { passkeyRepo.summary() }
+                        } finally {
+                            stores.close()
+                        } ?: run {
+                            callback.onResult(BeginCreateCredentialResponse(emptyList()))
+                            return@launch
+                        }
                     }
                 val entry = buildCreateEntry(offer, settings.preferRpName, summary)
                 callback.onResult(BeginCreateCredentialResponse(listOf(entry)))
@@ -182,7 +188,7 @@ class Service internal constructor(
     private fun buildCreateEntry(
         offer: CreationOffer,
         preferRpName: Boolean,
-        summary: PasskeySummary,
+        summary: PasskeySummary?,
     ): CreateEntry {
         val algorithm = offer.algorithms.singleOrNull()
         val algorithmName =
@@ -201,9 +207,9 @@ class Service internal constructor(
                 },
             icon = Icon.createWithResource(applicationContext, R.mipmap.ic_launcher),
             isAutoSelectAllowed = true,
-            publicKeyCredentialCount = summary.count,
-            totalCredentialCount = summary.count,
-            lastUsedTime = summary.lastUsedTime,
+            publicKeyCredentialCount = summary?.count,
+            totalCredentialCount = summary?.count,
+            lastUsedTime = summary?.lastUsedTime,
         )
     }
 
@@ -214,7 +220,17 @@ class Service internal constructor(
     ) {
         val job =
             scope.launch {
-                if (settingsRepo.settings.first().requireUnlock) {
+                val needsUnlock =
+                    when (
+                        settingsRepo.settings
+                            .first()
+                            .unlock.passkeys
+                    ) {
+                        UnlockRequirement.Password -> stores.storeKeys.status.first() == StoreStatus.Locked
+                        UnlockRequirement.Device -> true
+                        UnlockRequirement.None -> false
+                    }
+                if (needsUnlock) {
                     callback.onResult(
                         BeginGetCredentialResponse(
                             authenticationActions =

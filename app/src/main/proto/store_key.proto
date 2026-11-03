@@ -8,10 +8,20 @@ option java_multiple_files = true;
 message StoreKeysetProto {
   oneof protection {
     DeviceKeysetProto device = 1;
+    PasswordKeysetProto password = 2;
   }
 }
 
 message DeviceKeysetProto {
   bytes salt = 1;
   bytes keyset = 2;
+}
+
+message PasswordKeysetProto {
+  bytes argon2_salt = 1;
+  uint32 argon2_memory_kib = 2;
+  uint32 argon2_iterations = 3;
+  uint32 argon2_parallelism = 4;
+  bytes keyset = 5;
+  reserved 6;
 }

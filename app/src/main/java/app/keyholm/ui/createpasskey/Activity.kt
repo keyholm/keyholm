@@ -25,6 +25,7 @@ import app.keyholm.store.PasskeyRepository
 import app.keyholm.store.Requester
 import app.keyholm.ui.common.CryptoPrompt
 import app.keyholm.ui.common.ErrorMessages
+import app.keyholm.ui.common.PasswordSheet
 import app.keyholm.ui.common.WorkingIndicator
 import app.keyholm.ui.common.promptContent
 import app.keyholm.ui.common.requesterLabel
@@ -166,6 +167,7 @@ class Activity internal constructor(
     private val deniedAppsRepo by lazy { DeniedNativeAppRepository(applicationContext) }
     private val creationChoice = Channel<CreationChoice?>(Channel.CONFLATED)
     private val creationOptions = mutableStateOf<CreationOptionsPrompt?>(null)
+    private val passwordSheet by lazy { PasswordSheet((applicationContext as Application).stores.storeKeys) }
     private val prompts by lazy {
         RegistrationPrompts(
             applicationContext,
@@ -201,13 +203,17 @@ class Activity internal constructor(
         window.setHideOverlayWindows(true)
         enableEdgeToEdge()
         setUpContent()
-        lifecycleScope.launch { ceremony.run() }
+        lifecycleScope.launch {
+            passwordSheet.askForPasswordIfNeeded()
+            ceremony.run()
+        }
     }
 
     private fun setUpContent() {
         setContent {
             KeyholmTheme {
                 WorkingIndicator(ceremony.working.value)
+                passwordSheet.Content(onDismiss = { cancelCreateCredential() })
                 creationOptions.value?.let { prompt ->
                     CreationOptionsSheet(
                         prompt = prompt,

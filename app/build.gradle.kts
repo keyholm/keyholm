@@ -201,6 +201,7 @@ dependencies {
     implementation("androidx.datastore:datastore:1.3.0")
     implementation("androidx.datastore:datastore-tink:1.3.0")
     implementation("com.google.crypto.tink:tink-android:1.24.0")
+    implementation("org.bouncycastle:bcprov-jdk18on:1.87")
     implementation("com.google.protobuf:protobuf-javalite:4.37.0")
     implementation("androidx.biometric:biometric:1.4.0")
     implementation("androidx.biometric:biometric-compose:1.4.0")

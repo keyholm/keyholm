@@ -50,6 +50,10 @@ internal object ErrorMessages {
     fun noSecureHardware(algorithm: WebAuthnAlgorithm): String =
         "This device can't back ${algorithm.displayName} keys with secure hardware."
 
+    const val WRONG_PASSWORD = "Invalid password."
+    const val PASSWORD_FAILED = "Password operation failed."
+    const val STORE_KEY_LOST = "Error decrypting Keyholm's data."
+
     fun noUsableAuthenticationMethod(code: Int): String = "No usable authentication method available (code $code)"
 
     fun hardwareError(e: Throwable): String =

@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import app.keyholm.Application as KeyholmApplication
 
 class PxpViewModel internal constructor(
     application: Application,
@@ -36,6 +37,7 @@ class PxpViewModel internal constructor(
 
     private val settingsRepo = SettingsRepository(application)
     private val passkeyRepo = PasskeyRepository(application)
+    private val stores = getApplication<KeyholmApplication>().stores
     internal val ui = CtapUi()
     val iconPacks =
         IconPackController(IconPackStorage(application, dispatcher, renderDispatcher), viewModelScope) {}
@@ -44,6 +46,10 @@ class PxpViewModel internal constructor(
     var intentHandled = false
     private val _status = MutableStateFlow<PxpStatus?>(null)
     val status: StateFlow<PxpStatus?> = _status.asStateFlow()
+
+    override fun onCleared() {
+        stores.close()
+    }
 
     @RequiresPermission(
         allOf = [Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.BLUETOOTH_CONNECT],
@@ -54,7 +60,7 @@ class PxpViewModel internal constructor(
             viewModelScope.launch(dispatcher) {
                 val app = getApplication<Application>()
                 val authenticator =
-                    CtapAuthenticator(app, settingsRepo.settings.first(), passkeyRepo, ui, dispatcher)
+                    CtapAuthenticator(app, settingsRepo.settings.first(), passkeyRepo, ui, dispatcher, stores.storeKeys)
                 val pxp = PxpCeremony(app, payload, authenticator, PxpNoise)
                 pxp.status.onEach { _status.value = it }.launchIn(this)
                 pxp.run()

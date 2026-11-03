@@ -50,5 +50,6 @@ internal fun ExperimentalSection(
 ) {
     Section(title = SECTION_TITLE_EXPERIMENTAL) {
         item { shape -> PxpRow(uiState, viewModel, shape) }
+        item { shape -> PasswordRow(uiState, viewModel, shape) }
     }
 }

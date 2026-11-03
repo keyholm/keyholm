@@ -100,7 +100,7 @@ fun ExceptionsScreen(
         ) {
             val nativeApps = uiState.nativeApps
             if (nativeApps !is Stored.Available) {
-                LoadErrorCard(loadErrorMessage(nativeApps), Modifier.fillMaxSize())
+                if (nativeApps !is Stored.Locked) LoadErrorCard(loadErrorMessage(nativeApps), Modifier.fillMaxSize())
                 return@Column
             }
             DeniedSection(nativeApps.value.denied, viewModel::applyNativeAppException)

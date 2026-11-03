@@ -8,4 +8,5 @@ import app.keyholm.ui.createpasskey.CreationOptionsPrompt
 internal class ChoiceRelay {
     val creationOptions = Relay<CreationOptionsPrompt, CreationChoice?>()
     val accountChoice = Relay<AccountChoicePrompt, PasskeyRecord?>()
+    val password = Relay<Unit, Boolean>()
 }

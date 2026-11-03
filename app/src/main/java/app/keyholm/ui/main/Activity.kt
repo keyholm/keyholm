@@ -52,6 +52,7 @@ import app.keyholm.store.migrationImportEntries
 import app.keyholm.store.migrationImportResultMessage
 import app.keyholm.ui.common.CryptoPrompt
 import app.keyholm.ui.common.ErrorMessages
+import app.keyholm.ui.common.WorkingIndicator
 import app.keyholm.ui.common.rememberCryptoPrompt
 import app.keyholm.ui.main.settings.ExceptionsScreen
 import app.keyholm.ui.main.settings.SettingsScreen
@@ -210,6 +211,7 @@ private fun MainContent(importEntries: List<MigrationExportEntry>) {
     val viewModel: MainViewModel = viewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val importPreview by viewModel.imports.preview.collectAsStateWithLifecycle()
+    val settingPassword by viewModel.password.working.collectAsStateWithLifecycle()
     val backStack = rememberNavBackStack(MainRoute)
     val density = LocalDensity.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -231,7 +233,7 @@ private fun MainContent(importEntries: List<MigrationExportEntry>) {
         viewModel.pendingDeletes.resume()
         viewModel.placeholderDeletes.resume()
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP, ProcessLifecycleOwner.get()) { viewModel.lockIfIdle() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP, ProcessLifecycleOwner.get()) { viewModel.lock.lockIfIdle() }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
 
     // Launchers must be registered unconditionally
@@ -241,14 +243,15 @@ private fun MainContent(importEntries: List<MigrationExportEntry>) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             val preview = importPreview
             val ready = uiState as? MainUiState.Ready
-            if (ready?.locked == true) {
-                LockScreen(viewModel, cryptoPrompt)
+            if (ready != null && ready.locked != Lock.None) {
+                LockScreen(viewModel, cryptoPrompt, ready.locked)
             } else if (preview != null && ready != null) {
                 MigrationImportReview(preview, ready.settings.preferRpName, viewModel, snackbarHostState, scope)
             } else {
                 MainNavDisplay(viewModel, cryptoPrompt, backStack, density, snackbarHostState)
             }
         }
+        WorkingIndicator(settingPassword)
         SnackbarHost(
             snackbarHostState,
             modifier =

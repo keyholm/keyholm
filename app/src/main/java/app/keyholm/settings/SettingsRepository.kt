@@ -12,13 +12,14 @@ import app.keyholm.authenticator.IdentityPreference
 import app.keyholm.authenticator.MlDsaSupport
 import app.keyholm.ctap.AlgorithmFamily
 import app.keyholm.keystore.AuthenticatorPolicy
+import app.keyholm.store.encrypted.StoreProtection
 import app.keyholm.webauthn.NativeAppTrust
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
 import java.io.IOException
 
 internal const val SETTINGS_STORE_NAME = "settings"
@@ -46,8 +47,7 @@ data class Settings(
     val invalidateOnBiometricEnrollment: Boolean,
     val compactView: Boolean,
     val preferRpName: Boolean,
-    val appLock: Boolean,
-    val requireUnlock: Boolean,
+    val unlock: UnlockPolicy,
     val enabledFamilies: Set<AlgorithmFamily>,
     val preferredAlgorithm: AlgorithmPreference,
     val fallbackAlgorithm: AlgorithmPreference,
@@ -63,15 +63,18 @@ class SettingsRepository(
     internal val dataStore = (appContext as Application).stores.settings
 
     val settings: Flow<Settings> =
-        dataStore.data
-            .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
-            .map { it.toSettings(appContext, dispatcher) }
-            .flowOn(dispatcher)
+        combine(
+            dataStore.data.catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e },
+            (appContext as Application).stores.storeKeys.protection,
+        ) { preferences, protection ->
+            preferences.toSettings(appContext, dispatcher, protection)
+        }.flowOn(dispatcher)
 }
 
 internal suspend fun Preferences.toSettings(
     context: Context,
     dispatcher: CoroutineDispatcher,
+    protection: StoreProtection,
 ): Settings =
     Settings(
         deviceBoundWarningDismissed = this[SettingsKeys.deviceBoundWarningDismissed] ?: false,
@@ -80,8 +83,7 @@ internal suspend fun Preferences.toSettings(
         invalidateOnBiometricEnrollment = this[SettingsKeys.invalidateOnBiometricEnrollment] ?: true,
         compactView = this[SettingsKeys.compactView] ?: false,
         preferRpName = this[SettingsKeys.preferRpName] ?: false,
-        appLock = this[SettingsKeys.appLock] ?: true,
-        requireUnlock = this[SettingsKeys.requireUnlock] ?: true,
+        unlock = toUnlockPolicy(protection),
         enabledFamilies = decodeEnabledFamilies(this[SettingsKeys.enabledFamilies]),
         preferredAlgorithm = decodeAlgorithmPreference(this[SettingsKeys.preferredAlgorithm]),
         fallbackAlgorithm = decodeAlgorithmPreference(this[SettingsKeys.fallbackAlgorithm]),

@@ -8,6 +8,8 @@
 
     <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
 
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+
     <uses-permission
         android:name="android.permission.INTERNET"
         tools:ignore_warning="true"
@@ -87,6 +89,11 @@
                 <data android:scheme="fido" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".KeepUnlockedService"
+            android:exported="false"
+            android:foregroundServiceType="shortService" />
 
         <service
             android:name=".provider.Service"

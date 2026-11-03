@@ -12,10 +12,13 @@ import androidx.lifecycle.lifecycleScope
 import app.keyholm.Application
 import app.keyholm.keystore.AuthenticatorPolicy
 import app.keyholm.provider.GetCredentialEntries
+import app.keyholm.settings.SettingsRepository
+import app.keyholm.settings.UnlockRequirement
 import app.keyholm.store.PasskeyRepository
 import app.keyholm.store.readStore
 import app.keyholm.ui.common.AuthenticatorsResolution
 import app.keyholm.ui.common.CryptoPrompt
+import app.keyholm.ui.common.PasswordSheet
 import app.keyholm.ui.common.UNLOCK_PASSKEYS_DESCRIPTION
 import app.keyholm.ui.common.UNLOCK_PASSKEYS_TITLE
 import app.keyholm.ui.common.WorkingIndicator
@@ -36,6 +39,10 @@ class UnlockActivity internal constructor(
     private val working = mutableStateOf(false)
     private val entries by lazy { GetCredentialEntries(applicationContext, dispatcher) }
     private val passkeyRepo by lazy { PasskeyRepository(applicationContext) }
+    private val settingsRepo by lazy { SettingsRepository(applicationContext) }
+    private val stores by lazy { (applicationContext as Application).stores }
+    private val backgroundLock by lazy { (applicationContext as Application).backgroundLock }
+    private val passwordSheet by lazy { PasswordSheet(stores.storeKeys) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -50,22 +57,27 @@ class UnlockActivity internal constructor(
         setContent {
             KeyholmTheme {
                 WorkingIndicator(working.value)
+                passwordSheet.Content(onDismiss = ::cancel)
             }
         }
         lifecycleScope.launch {
-            val authenticators = withContext(dispatcher) { resolveCreateAuthenticators(this@UnlockActivity, AuthenticatorPolicy.Either) }
+            val requirement =
+                settingsRepo.settings
+                    .first()
+                    .unlock.passkeys
             val unlocked =
-                when (authenticators) {
-                    is AuthenticatorsResolution.Unavailable -> {
-                        false
+                when (requirement) {
+                    UnlockRequirement.Password -> {
+                        passwordSheet.askForPassword()
+                        true
                     }
 
-                    is AuthenticatorsResolution.Ready -> {
-                        cryptoPrompt.confirm(
-                            title = UNLOCK_PASSKEYS_TITLE,
-                            allowedAuthenticators = authenticators.value,
-                            content = AuthenticationRequest.BodyContent.PlainText(UNLOCK_PASSKEYS_DESCRIPTION),
-                        )
+                    UnlockRequirement.Device -> {
+                        confirmIdentity()
+                    }
+
+                    UnlockRequirement.None -> {
+                        true
                     }
                 }
             val unlockedEntries =
@@ -75,21 +87,42 @@ class UnlockActivity internal constructor(
                         readStore { passkeyRepo.activePasskeys.first() }?.let { entries.of(request, it) }
                     } finally {
                         working.value = false
-                        (applicationContext as Application).stores.close()
                     }
                 } else {
                     null
                 }
             if (unlockedEntries == null) {
+                stores.close()
                 cancel()
                 return@launch
             }
+            if (requirement == UnlockRequirement.Password) backgroundLock.keepUnlocked() else stores.close()
             val data = Intent()
             PendingIntentHandler.setBeginGetCredentialResponse(data, BeginGetCredentialResponse(unlockedEntries))
             setResult(RESULT_OK, data)
             finish()
         }
     }
+
+    private suspend fun confirmIdentity(): Boolean =
+        when (
+            val authenticators =
+                withContext(
+                    dispatcher,
+                ) { resolveCreateAuthenticators(this@UnlockActivity, AuthenticatorPolicy.Either) }
+        ) {
+            is AuthenticatorsResolution.Unavailable -> {
+                false
+            }
+
+            is AuthenticatorsResolution.Ready -> {
+                cryptoPrompt.confirm(
+                    title = UNLOCK_PASSKEYS_TITLE,
+                    allowedAuthenticators = authenticators.value,
+                    content = AuthenticationRequest.BodyContent.PlainText(UNLOCK_PASSKEYS_DESCRIPTION),
+                )
+            }
+        }
 
     private fun cancel() {
         setResult(RESULT_CANCELED)

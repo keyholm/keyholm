@@ -25,6 +25,8 @@ import app.keyholm.store.MigrationRepository
 import app.keyholm.store.PasskeyRecord
 import app.keyholm.store.PasskeyRepository
 import app.keyholm.store.StoredRecordException
+import app.keyholm.store.encrypted.StoreProtection
+import app.keyholm.store.isStoreLocked
 import app.keyholm.store.isStoreUnrecoverable
 import app.keyholm.store.writeStore
 import app.keyholm.ui.common.ErrorMessages
@@ -74,6 +76,8 @@ sealed interface Stored<out T> {
     data object Unrecognized : Stored<Nothing>
 
     data object Unrecoverable : Stored<Nothing>
+
+    data object Locked : Stored<Nothing>
 }
 
 data class DeviceStatus(
@@ -87,11 +91,13 @@ data class DeviceStatus(
 
 enum class NativeAppExceptionAction { APPROVE, DISMISS, REVOKE }
 
+enum class Lock { None, NeedPassword, NeedPrompt }
+
 sealed interface MainUiState {
     data object Loading : MainUiState
 
     data class Ready(
-        val locked: Boolean,
+        val locked: Lock,
         val device: DeviceStatus,
         val passkeys: Stored<List<PasskeyRecord>>,
         val migrationPlaceholders: Stored<List<MigrationPlaceholder>>,
@@ -99,6 +105,7 @@ sealed interface MainUiState {
         val details: PasskeyDetails,
         val settings: Settings,
         val pendingDeleteBatches: PendingDeleteBatches,
+        val storeProtection: StoreProtection,
     ) : MainUiState
 }
 
@@ -123,7 +130,8 @@ data class PendingDeleteBatches(
 
 private data class SettingsState(
     val settings: Settings,
-    val locked: Boolean,
+    val locked: Lock,
+    val storeProtection: StoreProtection,
 )
 
 private data class StoresState(
@@ -145,6 +153,7 @@ class MainViewModel internal constructor(
     private val migrationRepo = MigrationRepository(application)
     private val deniedAppsRepo = DeniedNativeAppRepository(application)
     private val iconPackStorage = IconPackStorage(application, dispatcher, renderDispatcher)
+    private val storeKeys = getApplication<KeyholmApplication>().stores.storeKeys
 
     val errors: Flow<String>
 
@@ -182,9 +191,10 @@ class MainViewModel internal constructor(
 
     private fun <T> Flow<T>.stored(): Flow<Stored<T>> =
         map<T, Stored<T>> { Stored.Available(it) }.retryWhen { e, _ ->
-            log.e(e) { "store read failed" }
+            if (e.isStoreLocked()) log.w(e) { "store read failed, locked" } else log.e(e) { "store read failed" }
             emit(
                 when {
+                    e.isStoreLocked() -> Stored.Locked
                     e.isStoreUnrecoverable() -> Stored.Unrecoverable
                     e is StoredRecordException -> Stored.Unrecognized
                     else -> Stored.Unavailable
@@ -206,28 +216,16 @@ class MainViewModel internal constructor(
             StoresState(passkeys, placeholders, nativeApps)
         }
 
-    private val unlocked = MutableStateFlow(false)
-    private var unlocking = false
-
-    suspend fun unlockWith(authenticate: suspend () -> Boolean) {
-        unlocking = true
-        try {
-            unlocked.value = authenticate()
-        } finally {
-            unlocking = false
+    internal val lock =
+        LockController(storeKeys, viewModelScope) {
+            refresh()
+            pendingDeletes.resume()
+            placeholderDeletes.resume()
         }
-    }
-
-    fun lockIfIdle() {
-        if (!unlocking) {
-            unlocked.value = false
-            getApplication<KeyholmApplication>().stores.close()
-        }
-    }
 
     private val settingsState: Flow<SettingsState> =
-        combine(settingsRepo.settings, unlocked) { settings, unlocked ->
-            SettingsState(settings, locked = settings.appLock && !unlocked)
+        combine(settingsRepo.settings, lock.state, storeKeys.protection) { settings, lock, protection ->
+            SettingsState(settings, effectiveLock(lock, settings.unlock.app), protection)
         }
 
     val pendingDeletes =
@@ -255,6 +253,7 @@ class MainViewModel internal constructor(
                 details = openDetails,
                 settings = settingsState.settings,
                 pendingDeleteBatches = pendingDeleteBatches,
+                storeProtection = settingsState.storeProtection,
             )
         }.stateIn(
             viewModelScope,
@@ -266,6 +265,8 @@ class MainViewModel internal constructor(
         SettingsController(settingsRepo, viewModelScope, deniedAppsRepo, reportError)
 
     val imports = ImportReviewController(migrationRepo, passkeyRepo, viewModelScope)
+
+    internal val password = PasswordController(storeKeys, viewModelScope, reportError, lock::settingPassword)
 
     val iconPacks = IconPackController(iconPackStorage, viewModelScope, reportError).also(::addCloseable)
 

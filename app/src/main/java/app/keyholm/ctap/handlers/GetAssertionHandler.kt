@@ -17,6 +17,7 @@ import app.keyholm.ctap.requests.GetAssertionRequest
 import app.keyholm.ctap.requests.parseGetAssertion
 import app.keyholm.keystore.AuthenticatorPolicy
 import app.keyholm.settings.Settings
+import app.keyholm.settings.UnlockRequirement
 import app.keyholm.store.PasskeyRecord
 import app.keyholm.store.PasskeyRepository
 import app.keyholm.store.readStore
@@ -63,7 +64,7 @@ internal class GetAssertionHandler(
         }
 
     private suspend fun respond(request: GetAssertionRequest): Ctap2Response {
-        if (settings.requireUnlock && !unlock()) return Ctap2Response(Ctap2Status.OPERATION_DENIED)
+        if (!openStore()) return Ctap2Response(Ctap2Status.OPERATION_DENIED)
         val stored = readStore { passkeyRepo.activePasskeys.first() }
         val matching = stored?.let { matchingRecords(it, request.rpId, request.allowIds) }
         return when {
@@ -88,6 +89,13 @@ internal class GetAssertionHandler(
             }
         }
     }
+
+    private suspend fun openStore(): Boolean =
+        when (settings.unlock.passkeys) {
+            UnlockRequirement.Password -> ui.choices.password.ask(Unit)
+            UnlockRequirement.Device -> unlock()
+            UnlockRequirement.None -> true
+        }
 
     private suspend fun unlock(): Boolean =
         when (val resolution = resolveCreateAuthenticators(context, AuthenticatorPolicy.Either)) {

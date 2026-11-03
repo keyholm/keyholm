@@ -3,6 +3,7 @@ package app.keyholm.ui.getpasskey
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
+import androidx.activity.compose.setContent
 import androidx.biometric.BiometricPrompt
 import androidx.credentials.GetCredentialResponse
 import androidx.credentials.PublicKeyCredential
@@ -33,12 +34,14 @@ import app.keyholm.ui.common.CANCELLATION_ERRORS
 import app.keyholm.ui.common.CryptoPrompt
 import app.keyholm.ui.common.ErrorMessages
 import app.keyholm.ui.common.Outcome
+import app.keyholm.ui.common.PasswordSheet
 import app.keyholm.ui.common.PrfPrompt
 import app.keyholm.ui.common.PromptResult
 import app.keyholm.ui.common.appLabel
 import app.keyholm.ui.common.message
 import app.keyholm.ui.common.prfPromptContent
 import app.keyholm.ui.common.promptContent
+import app.keyholm.ui.theme.KeyholmTheme
 import app.keyholm.util.logger
 import app.keyholm.webauthn.AssertionResponse
 import app.keyholm.webauthn.ClientDataJson
@@ -136,6 +139,7 @@ class Activity internal constructor(
     private val requestResolver by lazy {
         SignInRequestResolver(applicationContext, intent, passkeyRepo, deniedAppsRepo, keyMaterial, dispatcher)
     }
+    private val passwordSheet by lazy { PasswordSheet((applicationContext as Application).stores.storeKeys) }
     private val log = logger()
 
     override fun onDestroy() {
@@ -172,7 +176,15 @@ class Activity internal constructor(
 
         // We've already potentially shown the quick tap prompt
         // but we don't know if it's authorized signatures with our key or not.
-        lifecycleScope.launch { runSignIn(providerRequest, singleTap) }
+        setContent {
+            KeyholmTheme {
+                passwordSheet.Content(onDismiss = { cancelGetCredential() })
+            }
+        }
+        lifecycleScope.launch {
+            passwordSheet.askForPasswordIfNeeded()
+            runSignIn(providerRequest, singleTap)
+        }
     }
 
     private suspend fun runSignIn(

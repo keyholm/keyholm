@@ -7,6 +7,7 @@ import app.keyholm.store.encrypted.StoreKeyRepository
 import app.keyholm.store.encrypted.encryptedDataStore
 import app.keyholm.store.encrypted.exceptions.StoreKeyLostException
 import app.keyholm.store.encrypted.exceptions.StoreLockedException
+import app.keyholm.store.encrypted.exceptions.StoreUnlockRequiredException
 import app.keyholm.store.proto.DeniedNativeAppsProto
 import app.keyholm.store.proto.MigrationPlaceholdersProto
 import app.keyholm.store.proto.PasskeyRecordsProto
@@ -23,7 +24,7 @@ internal class EncryptedStores(
     context: Context,
     dispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
-    private val storeKeys = StoreKeyRepository(context)
+    val storeKeys = StoreKeyRepository(context)
     private val closing = CoroutineScope(dispatcher + SupervisorJob())
     private val rotating = Mutex()
 
@@ -51,15 +52,19 @@ internal class EncryptedStores(
         }
 
     fun close() {
-        closing.launch {
-            passkeys.close()
-            migrationPlaceholders.close()
-            deniedNativeApps.close()
-        }
+        closing.launch { closeStores() }
+    }
+
+    private suspend fun closeStores() {
+        passkeys.close()
+        migrationPlaceholders.close()
+        deniedNativeApps.close()
+        storeKeys.lock()
     }
 }
 
-internal fun Throwable.isStoreLocked(): Boolean = generateSequence(this) { it.cause }.any { it is StoreLockedException }
+internal fun Throwable.isStoreLocked(): Boolean =
+    generateSequence(this) { it.cause }.any { it is StoreLockedException || it is StoreUnlockRequiredException }
 
 internal fun Throwable.isStoreUnrecoverable(): Boolean =
     generateSequence(this) { it.cause }.any { it is StoreKeyLostException || it is CorruptionException }

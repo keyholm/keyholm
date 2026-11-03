@@ -70,6 +70,6 @@ internal fun <T> encryptedDataStore(
     context: Context,
     name: String,
     serializer: Serializer<T>,
-    keys: StoreKeys,
+    storeKeys: StoreKeys,
     dispatcher: CoroutineDispatcher,
-): EncryptedDataStore<T> = EncryptedDataStore(encryptedStoreFile(context, name), serializer, storeAad(name), keys, dispatcher)
+): EncryptedDataStore<T> = EncryptedDataStore(encryptedStoreFile(context, name), serializer, storeAad(name), storeKeys, dispatcher)

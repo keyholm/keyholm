@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import app.keyholm.R
+import app.keyholm.ui.common.ErrorMessages
 
 @Composable
 internal fun WarningCard(
@@ -105,11 +106,10 @@ internal fun EmptyPasskeysMessage(modifier: Modifier = Modifier) {
 
 internal const val LOAD_ERROR = "Failed to load data."
 private const val UNRECOGNIZED_DATA = "Error reading Keyholm's data with this version of Keyholm."
-private const val STORE_KEY_LOST = "Error decrypting Keyholm's data."
 
 internal fun loadErrorMessage(vararg stored: Stored<*>): String =
     when {
-        stored.any { it is Stored.Unrecoverable } -> STORE_KEY_LOST
+        stored.any { it is Stored.Unrecoverable } -> ErrorMessages.STORE_KEY_LOST
         stored.any { it is Stored.Unrecognized } -> UNRECOGNIZED_DATA
         else -> LOAD_ERROR
     }
