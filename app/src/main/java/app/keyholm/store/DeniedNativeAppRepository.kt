@@ -20,7 +20,7 @@ internal const val DENIED_NATIVE_APPS_STORE_FILE = "denied_native_apps.pb"
 
 class DeniedNativeAppRepository internal constructor(
     private val dataStore: DataStore<DeniedNativeAppsProto>,
-    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     constructor(context: Context) : this((context.applicationContext as Application).stores.deniedNativeApps)
 
