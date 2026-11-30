@@ -16,7 +16,7 @@ internal const val MIGRATION_STORE_FILE = "migration_placeholders.pb"
 
 class MigrationRepository internal constructor(
     private val dataStore: DataStore<MigrationPlaceholdersProto>,
-    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     constructor(context: Context) : this((context.applicationContext as Application).stores.migrationPlaceholders)
 

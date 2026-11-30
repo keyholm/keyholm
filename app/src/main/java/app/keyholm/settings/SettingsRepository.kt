@@ -57,7 +57,7 @@ data class Settings(
 
 class SettingsRepository(
     context: Context,
-    private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
+    dispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     private val appContext = context.applicationContext
     internal val dataStore = (appContext as Application).stores.settings
