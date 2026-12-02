@@ -1,7 +1,7 @@
 //! PXP key derivation (HKDF-SHA256) and the BLE advertisement's AES + HMAC tag.
 
 use aes::Aes256;
-use aes::cipher::{BlockEncrypt, KeyInit};
+use aes::cipher::{BlockCipherEncrypt as _, KeyInit, KeySizeUser, typenum::Unsigned};
 use hkdf::Hkdf;
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
@@ -17,7 +17,6 @@ pub(crate) enum Purpose {
 }
 
 const EID_KEY_BYTES: usize = 64;
-const AES_KEY_BYTES: usize = 32;
 pub(crate) const ADVERT_PLAINTEXT_BYTES: usize = 16;
 const ADVERT_TAG_BYTES: usize = 4;
 
@@ -36,14 +35,14 @@ pub(crate) fn derive_key<const N: usize>(
 }
 
 fn encrypt_advert(eid_key: &[u8], plaintext: &[u8; ADVERT_PLAINTEXT_BYTES]) -> Result<Vec<u8>> {
-    let (aes_key, hmac_key) = eid_key.split_at(AES_KEY_BYTES);
-    let mut key = Zeroizing::new([0u8; AES_KEY_BYTES]);
-    key.copy_from_slice(aes_key);
-    let cipher = Aes256::new(key.as_slice().into());
+    let (aes_key, hmac_key) = eid_key
+        .split_first_chunk::<{ <Aes256 as KeySizeUser>::KeySize::USIZE }>()
+        .ok_or("not enough bytes in advert for AES key")?;
+    let cipher = Aes256::new(&(*aes_key).into());
     let mut block = *plaintext;
     cipher.encrypt_block((&mut block).into());
 
-    let mut mac = <Hmac<Sha256> as Mac>::new_from_slice(hmac_key)?;
+    let mut mac = Hmac::<Sha256>::new_from_slice(hmac_key)?;
     mac.update(&block);
     let tag = mac.finalize().into_bytes();
 

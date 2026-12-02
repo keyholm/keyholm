@@ -8,7 +8,7 @@ pub use advert::create_advert;
 use advert::ADVERT_PLAINTEXT_BYTES;
 
 use p256::PublicKey;
-use p256::elliptic_curve::sec1::ToEncodedPoint;
+use p256::elliptic_curve::sec1::ToSec1Point;
 use snow::{Builder, TransportState};
 
 pub type Result<T> = core::result::Result<T, Box<dyn core::error::Error + Send + Sync>>;
@@ -41,7 +41,7 @@ impl Session {
             Some(advert_plaintext.as_slice()),
             advert::Purpose::Psk,
         )?;
-        let peer = client_public_key.to_encoded_point(false);
+        let peer = client_public_key.to_sec1_point(false);
         let mut noise = Builder::new(NOISE_PARAMS.parse()?)
             .prologue(PROLOGUE_QR_INITIATED)?
             .remote_public_key(peer.as_bytes())?
@@ -124,12 +124,8 @@ mod tests {
     const ADVERT_PLAINTEXT: [u8; ADVERT_PLAINTEXT_BYTES] = [0x33; ADVERT_PLAINTEXT_BYTES];
 
     fn test_psk() -> Zeroizing<[u8; PSK_BYTES]> {
-        advert::derive_key::<PSK_BYTES>(
-            &QR_SECRET,
-            Some(&ADVERT_PLAINTEXT),
-            advert::Purpose::Psk,
-        )
-        .expect("PSK_BYTES is within the HKDF-SHA256 output limit")
+        advert::derive_key::<PSK_BYTES>(&QR_SECRET, Some(&ADVERT_PLAINTEXT), advert::Purpose::Psk)
+            .expect("PSK_BYTES is within the HKDF-SHA256 output limit")
     }
 
     fn libwebauthn_initiator(private_key: &[u8], psk: &[u8; PSK_BYTES]) -> HandshakeState {
