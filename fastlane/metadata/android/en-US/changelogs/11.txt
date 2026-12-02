@@ -1,0 +1,2 @@
+- Update `snow` PXP dependency to newly released version that also fixes some low/moderate CVEs
+- Minor improvement to PXP channel cleanup
