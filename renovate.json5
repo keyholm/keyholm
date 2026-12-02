@@ -6,6 +6,9 @@
     "android-ndk": {
       "defaultRegistryUrlTemplate": "https://dl.google.com/android/repository/repository2-1.xml",
       "format": "plain",
+      "transformTemplates": [
+        "{'releases': [$split($join(releases.version, ' '), '</remotePackage>')[$contains($, 'path=\"ndk;') and $contains($, 'ref=\"channel-0\"')].{'version': $match($, /path=\"ndk;([^\"]+)\"/)[0].groups[0]}]}",
+      ],
     },
   },
   "customManagers": [
@@ -17,7 +20,6 @@
       "depNameTemplate": "android-ndk",
       "datasourceTemplate": "custom.android-ndk",
       "versioningTemplate": "semver",
-      "extractVersionTemplate": "ndk;(?<version>\\d+\\.\\d+\\.\\d+)",
     },
     {
       "customType": "regex",
