@@ -41,19 +41,27 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import app.keyholm.R
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
+import app.keyholm.ui.common.userLabel
+import kotlinx.coroutines.flow.collectLatest
 
-internal fun showUndoSnackbar(
-    scope: CoroutineScope,
+private fun renameMessage(event: RenameEvent): String =
+    when (event) {
+        is RenameEvent.Rp -> "Renamed RP to ${event.name}"
+        is RenameEvent.User -> "Renamed user to ${userLabel(event.user.name, event.user.displayName)}"
+    }
+
+@Composable
+internal fun RenameUndoSnackbars(
+    viewModel: MainViewModel,
     snackbarHostState: SnackbarHostState,
-    message: String,
-    onUndo: () -> Unit,
 ) {
-    snackbarHostState.currentSnackbarData?.dismiss()
-    scope.launch {
-        val result = snackbarHostState.showSnackbar(message, actionLabel = "Undo", duration = SnackbarDuration.Short)
-        if (result == SnackbarResult.ActionPerformed) onUndo()
+    LaunchedEffect(viewModel, snackbarHostState) {
+        viewModel.renames.collectLatest { event ->
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val result =
+                snackbarHostState.showSnackbar(renameMessage(event), actionLabel = "Undo", duration = SnackbarDuration.Short)
+            if (result == SnackbarResult.ActionPerformed) event.undo()
+        }
     }
 }
 

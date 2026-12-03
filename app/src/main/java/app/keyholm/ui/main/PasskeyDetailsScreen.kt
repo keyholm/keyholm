@@ -305,6 +305,7 @@ internal fun PasskeyDetailsScreen(
     DisposableEffect(Unit) {
         onDispose { viewModel.details.clear() }
     }
+    RenameUndoSnackbars(viewModel, snackbarHostState)
 
     val preferRpName = uiState.settings.preferRpName
     val iconPack by viewModel.iconPacks.pack.collectAsStateWithLifecycle()
@@ -319,13 +320,9 @@ internal fun PasskeyDetailsScreen(
             rows =
                 PasskeyDetailsRows(
                     relyingParty = { shape ->
-                        RelyingPartyRow(record, preferRpName, iconPack, shape) {
-                            renameRpWithUndo(scope, snackbarHostState, viewModel, record, it)
-                        }
+                        RelyingPartyRow(record, preferRpName, iconPack, shape) { viewModel.renameRp(record, it) }
                     },
-                    user = { shape ->
-                        UserRow(record, shape) { renameUserWithUndo(scope, snackbarHostState, viewModel, record, it) }
-                    },
+                    user = { shape -> UserRow(record, shape) { viewModel.renameUser(record, it) } },
                 ),
             onViewAttestation = { showAttestationDialog = true },
         )

@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.biometric.BiometricManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.keyholm.ctap.CredentialUser
 import app.keyholm.ctap.WebAuthnAlgorithm
 import app.keyholm.iconpack.IconPackController
 import app.keyholm.iconpack.IconPackStorage
@@ -100,6 +101,20 @@ sealed interface MainUiState {
     ) : MainUiState
 }
 
+internal sealed interface RenameEvent {
+    val undo: () -> Unit
+
+    class Rp(
+        val name: String,
+        override val undo: () -> Unit,
+    ) : RenameEvent
+
+    class User(
+        val user: CredentialUser,
+        override val undo: () -> Unit,
+    ) : RenameEvent
+}
+
 data class PendingDeleteBatches(
     val passkeys: List<PasskeyRecord>,
     val placeholders: List<MigrationPlaceholder>,
@@ -139,6 +154,9 @@ class MainViewModel internal constructor(
         errors = actionErrors.receiveAsFlow()
         reportError = { actionErrors.trySend(it) }
     }
+
+    private val renameEvents = Channel<RenameEvent>(Channel.BUFFERED)
+    internal val renames: Flow<RenameEvent> = renameEvents.receiveAsFlow()
 
     private val refreshTicks = MutableStateFlow(0)
 
@@ -261,7 +279,23 @@ class MainViewModel internal constructor(
         refreshTicks.update { it + 1 }
     }
 
-    fun setRpName(
+    fun renameRp(
+        record: PasskeyRecord,
+        name: String,
+    ) {
+        setRpName(record, name)
+        renameEvents.trySend(RenameEvent.Rp(name) { setRpName(record, record.rp.name) })
+    }
+
+    fun renameUser(
+        record: PasskeyRecord,
+        user: CredentialUser,
+    ) {
+        setUser(record, user.name, user.displayName)
+        renameEvents.trySend(RenameEvent.User(user) { setUser(record, record.user.name, record.user.displayName) })
+    }
+
+    private fun setRpName(
         record: PasskeyRecord,
         name: String,
     ) {
@@ -272,7 +306,7 @@ class MainViewModel internal constructor(
         }
     }
 
-    fun setUser(
+    private fun setUser(
         record: PasskeyRecord,
         name: String,
         displayName: String,

@@ -4,7 +4,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -15,23 +14,9 @@ import androidx.compose.ui.text.TextRange
 import app.keyholm.ctap.CredentialUser
 import app.keyholm.store.PasskeyRecord
 import app.keyholm.ui.common.userLabel
-import kotlinx.coroutines.CoroutineScope
 
 private const val SEPARATOR = " ("
 private const val SUFFIX = ")"
-
-internal fun renameUserWithUndo(
-    scope: CoroutineScope,
-    snackbarHostState: SnackbarHostState,
-    viewModel: MainViewModel,
-    record: PasskeyRecord,
-    user: CredentialUser,
-) {
-    viewModel.setUser(record, user.name, user.displayName)
-    showUndoSnackbar(scope, snackbarHostState, "Renamed user to ${userLabel(user.name, user.displayName)}") {
-        viewModel.setUser(record, record.user.name, record.user.displayName)
-    }
-}
 
 @Composable
 internal fun UserRow(
