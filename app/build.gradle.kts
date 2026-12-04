@@ -200,7 +200,7 @@ tasks.withType<Detekt>().configureEach {
     if (compilation.isNotEmpty()) {
         val kotlin = tasks.named<KotlinJvmCompile>("compile${compilation}Kotlin")
         val javac = tasks.named<JavaCompile>("compile${compilation}JavaWithJavac")
-        classpath.setFrom(
+        libraries.setFrom(
             kotlin.map { it.libraries },
             kotlin.flatMap { it.destinationDirectory },
             javac.flatMap { it.destinationDirectory },
