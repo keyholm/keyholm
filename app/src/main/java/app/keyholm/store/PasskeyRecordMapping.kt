@@ -125,8 +125,12 @@ internal fun PasskeyRecordProto.toDomain(): PasskeyRecord =
         requester =
             when (requesterCase) {
                 PasskeyRecordProto.RequesterCase.CALLING_PACKAGE -> Requester.App(PackageName(callingPackage))
+
                 PasskeyRecordProto.RequesterCase.HYBRID -> Requester.Hybrid(hybrid.initiation.toDomain())
-                PasskeyRecordProto.RequesterCase.REQUESTER_NOT_SET -> throw StoredRecordException("missing requester in stored passkey")
+
+                PasskeyRecordProto.RequesterCase.REQUESTER_NOT_SET, null -> throw StoredRecordException(
+                    "missing requester in stored passkey",
+                )
             },
         createdAt = createdAt.toInstant(),
         keystore =

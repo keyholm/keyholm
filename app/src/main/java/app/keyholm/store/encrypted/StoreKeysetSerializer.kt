@@ -30,7 +30,7 @@ private fun StoreKeysetProto.toStoredKeyset(): StoredKeyset =
             StoredKeyset.Device(salt = device.salt, keyset = device.keyset)
         }
 
-        StoreKeysetProto.ProtectionCase.PROTECTION_NOT_SET -> {
+        StoreKeysetProto.ProtectionCase.PROTECTION_NOT_SET, null -> {
             throw CorruptionException("store keyset has no protection")
         }
     }

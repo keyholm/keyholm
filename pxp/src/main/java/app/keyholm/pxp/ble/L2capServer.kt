@@ -17,6 +17,7 @@ import okio.buffer
 import okio.sink
 import okio.source
 import java.io.Closeable
+import java.io.IOException
 import java.util.concurrent.ConcurrentLinkedQueue
 
 private const val MAX_MESSAGE_BYTES = 65_535L
@@ -69,8 +70,8 @@ class L2capServer internal constructor(
         }
 
     internal fun close() {
-        accepted.forEach { runCatching { it.close() } }
-        runCatching { socket.close() }
+        accepted.forEach { it.closeIgnoringIOException() }
+        socket.closeIgnoringIOException()
     }
 }
 
@@ -103,7 +104,7 @@ class L2capConnection internal constructor(
         }
 
     internal fun close() {
-        runCatching { socket.close() }
+        socket.closeIgnoringIOException()
     }
 }
 
@@ -117,7 +118,14 @@ private suspend fun <T> Closeable.closingOnCancel(
         try {
             call.await()
         } catch (e: CancellationException) {
-            runCatching { close() }
+            closeIgnoringIOException()
             throw e
         }
     }
+
+private fun Closeable.closeIgnoringIOException() {
+    try {
+        close()
+    } catch (_: IOException) {
+    }
+}

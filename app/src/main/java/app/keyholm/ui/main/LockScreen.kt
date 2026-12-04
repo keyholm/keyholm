@@ -44,7 +44,7 @@ internal fun LockScreen(
     val icon = rememberAppIcon()
     var unavailable by remember { mutableStateOf<String?>(null) }
 
-    val unlock = {
+    val unlock: () -> Unit = {
         scope.launch {
             when (val authenticators = resolveCreateAuthenticators(context, AuthenticatorPolicy.Either)) {
                 is AuthenticatorsResolution.Unavailable -> {
@@ -87,7 +87,7 @@ internal fun LockScreen(
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
-        Button(onClick = { unlock() }, modifier = Modifier.padding(top = 24.dp)) {
+        Button(onClick = unlock, modifier = Modifier.padding(top = 24.dp)) {
             Text(UNLOCK_BUTTON)
         }
     }
