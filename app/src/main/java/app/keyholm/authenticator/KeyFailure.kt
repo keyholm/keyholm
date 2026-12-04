@@ -1,11 +1,16 @@
 package app.keyholm.authenticator
 
+import app.keyholm.ctap.WebAuthnAlgorithm
 import java.security.ProviderException
 
 sealed interface KeyFailure {
-    data class SecureElementUnavailable(
-        val message: String?,
-    ) : KeyFailure
+    sealed interface SecureElementUnavailable : KeyFailure {
+        data class Credential(
+            val algorithm: WebAuthnAlgorithm,
+        ) : SecureElementUnavailable
+
+        data object Prf : SecureElementUnavailable
+    }
 
     data object KeyInvalidated : KeyFailure
 

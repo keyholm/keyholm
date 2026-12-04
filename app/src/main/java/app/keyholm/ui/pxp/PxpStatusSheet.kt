@@ -114,8 +114,8 @@ private fun InternalFailure.text(): String =
     when (this) {
         InternalFailure.Read -> "Failed to load data."
         InternalFailure.Write -> "Failed to write data."
-        is InternalFailure.Creating -> failure.message(ErrorMessages.SECURITY_ERROR_CREATE) ?: ErrorMessages.SECURITY_ERROR_CREATE
-        is InternalFailure.Signing -> failure.message(ErrorMessages.SECURITY_ERROR_GET) ?: ErrorMessages.SECURITY_ERROR_GET
+        is InternalFailure.Creating -> failure.message(ErrorMessages.SECURITY_ERROR_CREATE)
+        is InternalFailure.Signing -> failure.message(ErrorMessages.SECURITY_ERROR_GET)
     }
 
 private fun PxpFailure.text(): String =

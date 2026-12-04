@@ -26,11 +26,6 @@ import javax.crypto.Mac
 import javax.crypto.SecretKey
 import javax.crypto.SecretKeyFactory
 
-class SecureElementUnavailableException(
-    message: String,
-    cause: Throwable? = null,
-) : Exception(message, cause)
-
 class PasskeyKeyManager {
     data class GeneratedCredential(
         val publicKey: PublicKey,
@@ -45,6 +40,8 @@ class PasskeyKeyManager {
         ) : CredentialKeyGeneration
 
         data object DevicePropertiesUnavailable : CredentialKeyGeneration
+
+        data object NoSecureHardware : CredentialKeyGeneration
     }
 
     data class CredentialKeyRequest(
@@ -56,10 +53,14 @@ class PasskeyKeyManager {
         val includeDeviceProperties: Boolean,
     )
 
-    data class GeneratedHmacKey(
-        val key: SecretKey,
-        val securityLevel: KeySecurityLevel,
-    )
+    sealed interface HmacKeyGeneration {
+        data class Generated(
+            val key: SecretKey,
+            val securityLevel: KeySecurityLevel,
+        ) : HmacKeyGeneration
+
+        data object NoSecureHardware : HmacKeyGeneration
+    }
 
     private val log = logger()
     private val keyStore: KeyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
@@ -71,14 +72,12 @@ class PasskeyKeyManager {
 
         fun generate(strongBox: Boolean): CredentialKeyGeneration =
             try {
-                CredentialKeyGeneration.Generated(
-                    generateAndValidate(
-                        keyStore,
-                        keyAlgorithm,
-                        alias,
-                        algorithm,
-                        buildCredentialKeySpec(request, strongBox),
-                    ),
+                generateAndValidate(
+                    keyStore,
+                    keyAlgorithm,
+                    alias,
+                    algorithm,
+                    buildCredentialKeySpec(request, strongBox),
                 )
             } catch (e: ProviderException) {
                 if ((e.cause as? KeyStoreException)?.numericErrorCode == KeyStoreException.ERROR_ID_ATTESTATION_FAILURE) {
@@ -110,7 +109,7 @@ class PasskeyKeyManager {
         credentialId: CredentialId,
         authenticatorTypes: AuthenticatorPolicy,
         invalidateOnBiometricEnrollment: Boolean,
-    ): GeneratedHmacKey {
+    ): HmacKeyGeneration {
         val alias = hmacAlias(credentialId)
 
         fun generate(strongBox: Boolean): SecretKey {
@@ -138,15 +137,15 @@ class PasskeyKeyManager {
         val securityLevel = KeySecurityLevel.ofKeyInfo(hmacKeyInfo(key))
         if (securityLevel == null) {
             if (keyStore.containsAlias(alias)) keyStore.deleteEntry(alias)
-            throw SecureElementUnavailableException(PRF_NO_SECURE_HARDWARE)
+            return HmacKeyGeneration.NoSecureHardware
         }
-        return GeneratedHmacKey(key, securityLevel)
+        return HmacKeyGeneration.Generated(key, securityLevel)
     }
 
     fun generateHmacKeyFor(
         credentialId: CredentialId,
         algorithm: WebAuthnAlgorithm,
-    ): GeneratedHmacKey {
+    ): HmacKeyGeneration {
         val credentialKey = credentialKeyInfo(keyFor<PrivateKey>(alias(credentialId)), algorithm)
         return generateHmacKey(credentialId, policyFromKeyInfo(credentialKey), credentialKey.isInvalidatedByBiometricEnrollment)
     }
@@ -201,7 +200,6 @@ class PasskeyKeyManager {
         private const val KEY_ALGORITHM_ML_DSA_65 = "ML-DSA-65"
         private const val KEY_ALGORITHM_ML_DSA_87 = "ML-DSA-87"
         private const val MAC_ALGORITHM_HMAC_SHA256 = "HmacSHA256"
-        private const val PRF_NO_SECURE_HARDWARE = "This device doesn't support PRF keys with secure hardware."
 
         private fun alias(credentialId: CredentialId): String = ALIAS_PREFIX + credentialId.b64
 
@@ -255,7 +253,7 @@ class PasskeyKeyManager {
             alias: String,
             algorithm: WebAuthnAlgorithm,
             spec: KeyGenParameterSpec,
-        ): GeneratedCredential {
+        ): CredentialKeyGeneration {
             val generator = KeyPairGenerator.getInstance(keyAlgorithm, ANDROID_KEYSTORE)
             generator.initialize(spec)
             val keyPair = generator.generateKeyPair()
@@ -263,14 +261,12 @@ class PasskeyKeyManager {
             val securityLevel = KeySecurityLevel.ofKeyInfo(credentialKeyInfo(keyPair.private, algorithm))
             if (securityLevel == null) {
                 if (keyStore.containsAlias(alias)) keyStore.deleteEntry(alias)
-                throw SecureElementUnavailableException(
-                    "This device can't back ${algorithm.displayName} keys with secure hardware.",
-                )
+                return CredentialKeyGeneration.NoSecureHardware
             }
 
             val chain = keyStore.getCertificateChain(alias)?.map { it.encoded }.orEmpty()
             val publicKey = keyStore.getCertificate(alias)?.publicKey ?: keyPair.public
-            return GeneratedCredential(publicKey, chain, algorithm, securityLevel)
+            return CredentialKeyGeneration.Generated(GeneratedCredential(publicKey, chain, algorithm, securityLevel))
         }
 
         private fun policyFromKeyInfo(keyInfo: KeyInfo): AuthenticatorPolicy =

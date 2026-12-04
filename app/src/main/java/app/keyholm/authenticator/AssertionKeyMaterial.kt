@@ -4,7 +4,6 @@ import android.security.keystore.KeyPermanentlyInvalidatedException
 import app.keyholm.keystore.AuthenticatorPolicy
 import app.keyholm.keystore.KeySecurityLevel
 import app.keyholm.keystore.PasskeyKeyManager
-import app.keyholm.keystore.SecureElementUnavailableException
 import app.keyholm.store.PasskeyRecord
 import app.keyholm.store.PasskeyRepository
 import app.keyholm.util.logger
@@ -82,12 +81,18 @@ class AssertionKeyMaterial(
 
     suspend fun generatePrfKey(record: PasskeyRecord): KeyAccess<KeySecurityLevel> =
         try {
-            KeyAccess.Success(
-                withContext(dispatcher) { keyManager.generateHmacKeyFor(record.credentialId, record.keystore.coseAlgorithm).securityLevel },
-            )
-        } catch (e: SecureElementUnavailableException) {
-            log.e(e) { "failed to generate prf key" }
-            KeyAccess.Failure(KeyFailure.SecureElementUnavailable(e.message))
+            val generation =
+                withContext(dispatcher) { keyManager.generateHmacKeyFor(record.credentialId, record.keystore.coseAlgorithm) }
+            when (generation) {
+                is PasskeyKeyManager.HmacKeyGeneration.Generated -> {
+                    KeyAccess.Success(generation.securityLevel)
+                }
+
+                PasskeyKeyManager.HmacKeyGeneration.NoSecureHardware -> {
+                    log.e { "failed to generate prf key: no secure hardware" }
+                    KeyAccess.Failure(KeyFailure.SecureElementUnavailable.Prf)
+                }
+            }
         } catch (e: GeneralSecurityException) {
             log.e(e) { "failed to generate prf key" }
             KeyAccess.Failure(KeyFailure.SecurityError)

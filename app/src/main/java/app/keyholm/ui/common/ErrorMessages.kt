@@ -2,6 +2,7 @@ package app.keyholm.ui.common
 
 import android.security.KeyStoreException
 import app.keyholm.authenticator.KeyFailure
+import app.keyholm.ctap.WebAuthnAlgorithm
 
 internal object ErrorMessages {
     const val CALLER_UNVERIFIED = "Couldn't verify this app is allowed to create passkeys. Check settings."
@@ -43,6 +44,11 @@ internal object ErrorMessages {
 
     const val DELETE_KEY_UNAVAILABLE = "Couldn't delete this passkey due to a security error."
 
+    const val PRF_NO_SECURE_HARDWARE = "This device doesn't support PRF keys with secure hardware."
+
+    fun noSecureHardware(algorithm: WebAuthnAlgorithm): String =
+        "This device can't back ${algorithm.displayName} keys with secure hardware."
+
     fun noUsableAuthenticationMethod(code: Int): String = "No usable authentication method available (code $code)"
 
     fun hardwareError(e: Throwable): String =
@@ -55,9 +61,10 @@ internal object ErrorMessages {
             }
 }
 
-internal fun KeyFailure.message(securityError: String): String? =
+internal fun KeyFailure.message(securityError: String): String =
     when (this) {
-        is KeyFailure.SecureElementUnavailable -> message
+        is KeyFailure.SecureElementUnavailable.Credential -> ErrorMessages.noSecureHardware(algorithm)
+        KeyFailure.SecureElementUnavailable.Prf -> ErrorMessages.PRF_NO_SECURE_HARDWARE
         KeyFailure.KeyInvalidated -> ErrorMessages.KEY_INVALIDATED
         KeyFailure.KeyMissing, KeyFailure.SecurityError -> securityError
         is KeyFailure.HardwareError -> ErrorMessages.hardwareError(cause)

@@ -4,7 +4,6 @@ import android.security.keystore.KeyPermanentlyInvalidatedException
 import app.keyholm.ctap.CredentialId
 import app.keyholm.keystore.KeySecurityLevel
 import app.keyholm.keystore.PasskeyKeyManager
-import app.keyholm.keystore.SecureElementUnavailableException
 import app.keyholm.util.logger
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
@@ -44,8 +43,6 @@ class CredentialKeyMaterial(
         val generation =
             try {
                 withContext(dispatcher) { keyManager.generateCredentialKey(request) }
-            } catch (e: SecureElementUnavailableException) {
-                return CredentialKeyCreation.Failed(KeyFailure.SecureElementUnavailable(e.message))
             } catch (e: GeneralSecurityException) {
                 log.e(e) { "failed to generate key" }
                 return CredentialKeyCreation.Failed(KeyFailure.SecurityError)
@@ -66,6 +63,10 @@ class CredentialKeyMaterial(
 
             PasskeyKeyManager.CredentialKeyGeneration.DevicePropertiesUnavailable -> {
                 CredentialKeyCreation.DevicePropertiesUnavailable
+            }
+
+            PasskeyKeyManager.CredentialKeyGeneration.NoSecureHardware -> {
+                CredentialKeyCreation.Failed(KeyFailure.SecureElementUnavailable.Credential(request.algorithm))
             }
         }
     }
@@ -89,20 +90,30 @@ class CredentialKeyMaterial(
             }
         val prfSecurityLevel =
             if (prfRequested) {
-                try {
-                    withContext(dispatcher) {
-                        keyManager
-                            .generateHmacKey(request.credentialId, request.authenticators, request.invalidateOnBiometricEnrollment)
-                            .securityLevel
+                val generation =
+                    try {
+                        withContext(dispatcher) {
+                            keyManager.generateHmacKey(
+                                request.credentialId,
+                                request.authenticators,
+                                request.invalidateOnBiometricEnrollment,
+                            )
+                        }
+                    } catch (e: GeneralSecurityException) {
+                        log.e(e) { "failed to generate prf key" }
+                        return CredentialKeyCreation.Failed(KeyFailure.SecurityError)
+                    } catch (e: ProviderException) {
+                        log.e(e) { "failed to generate prf key" }
+                        return CredentialKeyCreation.Failed(KeyFailure.HardwareError(e))
                     }
-                } catch (e: SecureElementUnavailableException) {
-                    return CredentialKeyCreation.Failed(KeyFailure.SecureElementUnavailable(e.message))
-                } catch (e: GeneralSecurityException) {
-                    log.e(e) { "failed to generate prf key" }
-                    return CredentialKeyCreation.Failed(KeyFailure.SecurityError)
-                } catch (e: ProviderException) {
-                    log.e(e) { "failed to generate prf key" }
-                    return CredentialKeyCreation.Failed(KeyFailure.HardwareError(e))
+                when (generation) {
+                    is PasskeyKeyManager.HmacKeyGeneration.Generated -> {
+                        generation.securityLevel
+                    }
+
+                    PasskeyKeyManager.HmacKeyGeneration.NoSecureHardware -> {
+                        return CredentialKeyCreation.Failed(KeyFailure.SecureElementUnavailable.Prf)
+                    }
                 }
             } else {
                 null

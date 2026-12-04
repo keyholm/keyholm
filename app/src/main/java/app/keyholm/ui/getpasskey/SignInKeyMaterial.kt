@@ -34,7 +34,7 @@ internal class SignInKeyMaterial(
                 is KeyAccess.Failure -> {
                     val message =
                         when (val failure = generated.failure) {
-                            is KeyFailure.SecureElementUnavailable -> failure.message
+                            is KeyFailure.SecureElementUnavailable -> failure.message(ErrorMessages.PRF_SETUP_FAILED)
                             else -> ErrorMessages.PRF_SETUP_FAILED
                         }
                     return Outcome.Failure(message)
