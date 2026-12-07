@@ -84,8 +84,8 @@ android {
         applicationId = "app.keyholm"
         minSdk = 35
         targetSdk = 37
-        versionCode = 11
-        versionName = "0.2.4"
+        versionCode = 12
+        versionName = "0.2.5"
         ndk {
             abiFilters += "arm64-v8a"
         }
