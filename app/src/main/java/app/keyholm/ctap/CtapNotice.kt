@@ -2,16 +2,18 @@ package app.keyholm.ctap
 
 import app.keyholm.authenticator.KeyFailure
 
-sealed interface InternalFailure {
-    data object Read : InternalFailure
+sealed interface CtapNotice {
+    data object Read : CtapNotice
 
-    data object Write : InternalFailure
+    data object Write : CtapNotice
+
+    data object NoCredentials : CtapNotice
 
     data class Creating(
         val failure: KeyFailure,
-    ) : InternalFailure
+    ) : CtapNotice
 
     data class Signing(
         val failure: KeyFailure,
-    ) : InternalFailure
+    ) : CtapNotice
 }

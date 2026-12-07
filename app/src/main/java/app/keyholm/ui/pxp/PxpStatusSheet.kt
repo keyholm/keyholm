@@ -18,12 +18,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.keyholm.R
-import app.keyholm.ctap.InternalFailure
+import app.keyholm.ctap.CtapNotice
 import app.keyholm.pxp.PxpFailure
 import app.keyholm.pxp.PxpStage
 import app.keyholm.pxp.PxpStatus
@@ -48,36 +49,41 @@ private val PxpStage.label: String
             PxpStage.ChannelClosed, PxpStage.ClientShutdown -> "Channel closed"
         }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun PxpStatusSheet(
     status: PxpStatus,
     cryptoPrompt: CryptoPrompt,
-    ui: CtapUi,
+    ctapUi: CtapUi,
     onClose: () -> Unit,
 ) {
     val (stage, failure) = status
-    val internalFailure by ui.failure.collectAsStateWithLifecycle()
-    val failureText = failure?.text() ?: internalFailure?.text()
+    val ctapNotice by ctapUi.notice.collectAsStateWithLifecycle()
+    val message =
+        failure?.let { StatusMessage(it.text(), Severity.Error) }
+            ?: ctapNotice?.let { StatusMessage(it.text(), it.severity) }
     val icon = rememberAppIcon()
     Sheet(onDismiss = onClose) {
-        RelayedPrompts(cryptoPrompt, ui.prompts)
+        RelayedPrompts(cryptoPrompt, ctapUi.prompts)
         SheetHeader(icon, stage.label)
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            StatusIndicator(failed = failureText != null)
-            if (failureText != null) {
+            if (message == null) {
+                LoadingIndicator(Modifier.size(INDICATOR_SIZE), color = titleColor)
+            } else {
+                SeverityIcon(message.severity)
                 Text(
-                    failureText,
+                    message.text,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
+                    color = message.severity.color(),
                     textAlign = TextAlign.Center,
                 )
             }
         }
-        if (failureText != null) {
+        if (message != null) {
             Box(
                 Modifier.fillMaxWidth().padding(start = 24.dp, top = 20.dp, end = 24.dp, bottom = 4.dp),
                 contentAlignment = Alignment.CenterEnd,
@@ -89,33 +95,56 @@ internal fun PxpStatusSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun StatusIndicator(failed: Boolean) {
-    when {
-        failed -> {
-            Icon(
-                painterResource(R.drawable.ic_error_24dp),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.error,
-                modifier = Modifier.size(INDICATOR_SIZE),
-            )
-        }
-
-        else -> {
-            LoadingIndicator(Modifier.size(INDICATOR_SIZE), color = titleColor)
-        }
-    }
+private fun SeverityIcon(severity: Severity) {
+    Icon(
+        painterResource(severity.icon),
+        contentDescription = null,
+        tint = severity.color(),
+        modifier = Modifier.size(INDICATOR_SIZE),
+    )
 }
 
 private val INDICATOR_SIZE = 96.dp
 
-private fun InternalFailure.text(): String =
+private class StatusMessage(
+    val text: String,
+    val severity: Severity,
+)
+
+private enum class Severity {
+    Info,
+    Error,
+}
+
+private val Severity.icon: Int
+    get() =
+        when (this) {
+            Severity.Info -> R.drawable.ic_info_24dp
+            Severity.Error -> R.drawable.ic_error_24dp
+        }
+
+@Composable
+private fun Severity.color(): Color =
     when (this) {
-        InternalFailure.Read -> "Failed to load data."
-        InternalFailure.Write -> "Failed to write data."
-        is InternalFailure.Creating -> failure.message(ErrorMessages.SECURITY_ERROR_CREATE)
-        is InternalFailure.Signing -> failure.message(ErrorMessages.SECURITY_ERROR_GET)
+        Severity.Info -> MaterialTheme.colorScheme.onSurfaceVariant
+        Severity.Error -> MaterialTheme.colorScheme.error
+    }
+
+private val CtapNotice.severity: Severity
+    get() =
+        when (this) {
+            CtapNotice.NoCredentials -> Severity.Info
+            CtapNotice.Read, CtapNotice.Write, is CtapNotice.Creating, is CtapNotice.Signing -> Severity.Error
+        }
+
+private fun CtapNotice.text(): String =
+    when (this) {
+        CtapNotice.Read -> "Failed to load data."
+        CtapNotice.Write -> "Failed to write data."
+        CtapNotice.NoCredentials -> "No matching passkeys."
+        is CtapNotice.Creating -> failure.message(ErrorMessages.SECURITY_ERROR_CREATE)
+        is CtapNotice.Signing -> failure.message(ErrorMessages.SECURITY_ERROR_GET)
     }
 
 private fun PxpFailure.text(): String =

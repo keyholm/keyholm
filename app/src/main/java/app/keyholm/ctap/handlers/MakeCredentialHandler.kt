@@ -14,7 +14,7 @@ import app.keyholm.ctap.CredentialId
 import app.keyholm.ctap.Ctap2Response
 import app.keyholm.ctap.Ctap2Result
 import app.keyholm.ctap.Ctap2Status
-import app.keyholm.ctap.InternalFailure
+import app.keyholm.ctap.CtapNotice
 import app.keyholm.ctap.KEYHOLM_AAGUID
 import app.keyholm.ctap.WebAuthnAlgorithm
 import app.keyholm.ctap.ZERO_AAGUID
@@ -119,7 +119,7 @@ internal class MakeCredentialHandler(
                 ?: return Ctap2Response(Ctap2Status.OPERATION_DENIED)
         return when (excluded(request)) {
             null -> {
-                ui.report(InternalFailure.Read)
+                ui.report(CtapNotice.Read)
                 Ctap2Response(Ctap2Status.OTHER)
             }
 
@@ -211,7 +211,7 @@ internal class MakeCredentialHandler(
             }
 
             is CredentialKeyCreation.Failed -> {
-                ui.report(InternalFailure.Creating(created.failure))
+                ui.report(CtapNotice.Creating(created.failure))
                 Ctap2Result.Rejected(Ctap2Status.OTHER)
             }
         }
@@ -264,7 +264,7 @@ internal class MakeCredentialHandler(
             onSuccess = { Ctap2Result.Ok(SavedCredential(record, attestation)) },
             onFailure = {
                 log.e(it) { "saving the passkey failed" }
-                ui.report(InternalFailure.Write)
+                ui.report(CtapNotice.Write)
                 Ctap2Result.Rejected(Ctap2Status.OTHER)
             },
         )

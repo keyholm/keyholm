@@ -1,6 +1,6 @@
 package app.keyholm.ui.pxp
 
-import app.keyholm.ctap.InternalFailure
+import app.keyholm.ctap.CtapNotice
 import app.keyholm.ui.common.PromptRelay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -9,15 +9,15 @@ import kotlinx.coroutines.flow.asStateFlow
 internal class CtapUi {
     val prompts = PromptRelay()
     val choices = ChoiceRelay()
-    private val _failure = MutableStateFlow<InternalFailure?>(null)
-    val failure: StateFlow<InternalFailure?> = _failure.asStateFlow()
+    private val _notice = MutableStateFlow<CtapNotice?>(null)
+    val notice: StateFlow<CtapNotice?> = _notice.asStateFlow()
 
-    // Keeps the first failure.
-    fun report(failure: InternalFailure) {
-        _failure.compareAndSet(null, failure)
+    // Keeps the first notice.
+    fun report(notice: CtapNotice) {
+        _notice.compareAndSet(null, notice)
     }
 
     fun clear() {
-        _failure.value = null
+        _notice.value = null
     }
 }

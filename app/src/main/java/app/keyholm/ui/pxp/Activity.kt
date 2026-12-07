@@ -52,9 +52,9 @@ class Activity : FragmentActivity() {
         setContent {
             KeyholmTheme {
                 val status by viewModel.status.collectAsStateWithLifecycle()
-                val internalFailure by viewModel.ui.failure.collectAsStateWithLifecycle()
+                val notice by viewModel.ui.notice.collectAsStateWithLifecycle()
                 status?.let { current ->
-                    val failed = current.failure != null || internalFailure != null
+                    val failed = current.failure != null || notice != null
                     if (!failed && current.stage in setOf(PxpStage.ChannelClosed, PxpStage.ClientShutdown)) {
                         LaunchedEffect(Unit) { finish() }
                     }

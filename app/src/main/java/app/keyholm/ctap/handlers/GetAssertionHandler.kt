@@ -10,7 +10,7 @@ import app.keyholm.ctap.CredentialId
 import app.keyholm.ctap.Ctap2Response
 import app.keyholm.ctap.Ctap2Result
 import app.keyholm.ctap.Ctap2Status
-import app.keyholm.ctap.InternalFailure
+import app.keyholm.ctap.CtapNotice
 import app.keyholm.ctap.PUBLIC_KEY_TYPE
 import app.keyholm.ctap.RpId
 import app.keyholm.ctap.requests.GetAssertionRequest
@@ -68,11 +68,12 @@ internal class GetAssertionHandler(
         val matching = stored?.let { matchingRecords(it, request.rpId, request.allowIds) }
         return when {
             stored == null -> {
-                ui.report(InternalFailure.Read)
+                ui.report(CtapNotice.Read)
                 Ctap2Response(Ctap2Status.OTHER)
             }
 
             matching.isNullOrEmpty() -> {
+                ui.report(CtapNotice.NoCredentials)
                 Ctap2Response(Ctap2Status.NO_CREDENTIALS)
             }
 
@@ -122,7 +123,7 @@ internal class GetAssertionHandler(
         val signature =
             when (val r = keys.signatureFor(record)) {
                 is KeyAccess.Failure -> {
-                    ui.report(InternalFailure.Signing(r.failure))
+                    ui.report(CtapNotice.Signing(r.failure))
                     return Ctap2Response(Ctap2Status.OTHER)
                 }
 
@@ -133,7 +134,7 @@ internal class GetAssertionHandler(
         val authenticators =
             when (val r = keys.authenticatorsFor(record)) {
                 is KeyAccess.Failure -> {
-                    ui.report(InternalFailure.Signing(r.failure))
+                    ui.report(CtapNotice.Signing(r.failure))
                     return Ctap2Response(Ctap2Status.OTHER)
                 }
 
@@ -174,7 +175,7 @@ internal class GetAssertionHandler(
 
         val updated = record.copy(signCount = record.signCount + 1, lastUsedAt = Instant.now())
         if (!writeStore { passkeyRepo.update(updated) }) {
-            ui.report(InternalFailure.Write)
+            ui.report(CtapNotice.Write)
             return Ctap2Response(Ctap2Status.OTHER)
         }
 
@@ -201,7 +202,7 @@ internal class GetAssertionHandler(
             }
         val updated = record.copy(keystore = record.keystore.copy(prfSecurityLevel = securityLevel))
         if (!writeStore { passkeyRepo.update(updated) }) {
-            ui.report(InternalFailure.Write)
+            ui.report(CtapNotice.Write)
             return null
         }
         return updated
