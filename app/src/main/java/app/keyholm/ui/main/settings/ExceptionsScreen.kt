@@ -1,8 +1,11 @@
 package app.keyholm.ui.main.settings
 
+import android.content.pm.PackageManager
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -12,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -25,8 +29,12 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -59,6 +67,7 @@ import java.util.Date
 
 private const val SECTION_TITLE_DENIED = "Denied"
 private const val SECTION_TITLE_EXCEPTIONS = "Exceptions"
+private const val SECTION_TITLE_NOT_INSTALLED = "Not installed"
 private const val DESCRIPTION_DENIED =
     "Allow specific app/RP combos that were denied. Only enable apps you recognise."
 private const val BUILT_IN_EXCEPTION_MESSAGE = "In community mode, built-in exceptions can't be removed."
@@ -94,46 +103,79 @@ fun ExceptionsScreen(
                 LoadErrorCard(loadErrorMessage(nativeApps), Modifier.fillMaxSize())
                 return@Column
             }
-            val denied =
-                nativeApps.value.denied.entries
-                    .sortedByDescending { it.value.lastDeniedAt }
-            if (denied.isNotEmpty()) {
-                SwipeSection(SECTION_TITLE_DENIED, DESCRIPTION_DENIED) {
-                    denied.forEach { (appKey, info) ->
-                        key(appKey) {
-                            DeniedAppRow(
-                                appKey = appKey,
-                                info = info,
-                                onApprove = { viewModel.applyNativeAppException(it, NativeAppExceptionAction.APPROVE) },
-                                onForget = { viewModel.applyNativeAppException(it, NativeAppExceptionAction.DISMISS) },
-                            )
-                        }
-                    }
-                }
-            }
-            val exceptions = nativeApps.value.exceptionKeys()
-            val userKeys = exceptions.toSet()
-            val builtIn =
-                (uiState.settings.nativeAppTrust as? NativeAppTrust.Community)
-                    ?.assetLinksByDomain
-                    ?.toExceptionKeys()
-                    .orEmpty()
-                    .filterNot { it in userKeys }
-            if (exceptions.isNotEmpty() || builtIn.isNotEmpty()) {
-                SwipeSection(SECTION_TITLE_EXCEPTIONS) {
-                    exceptions.forEach { exceptionKey ->
-                        key(exceptionKey) {
-                            ExceptionRow(exceptionKey, builtIn = false, onMessage = viewModel.reportError) {
-                                viewModel.applyNativeAppException(it, NativeAppExceptionAction.REVOKE)
-                            }
-                        }
-                    }
-                    builtIn.forEach { builtInKey ->
-                        key(builtInKey) { ExceptionRow(builtInKey, builtIn = true, onMessage = viewModel.reportError) {} }
-                    }
+            DeniedSection(nativeApps.value.denied, viewModel::applyNativeAppException)
+            ExceptionSections(
+                exceptions = nativeApps.value.exceptionKeys(),
+                nativeAppTrust = uiState.settings.nativeAppTrust,
+                onMessage = viewModel.reportError,
+                onRevoke = { viewModel.applyNativeAppException(it, NativeAppExceptionAction.REVOKE) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun DeniedSection(
+    deniedApps: Map<DeniedNativeAppKey, DeniedNativeAppInfo>,
+    onAction: (DeniedNativeAppKey, NativeAppExceptionAction) -> Unit,
+) {
+    val denied = deniedApps.entries.sortedByDescending { it.value.lastDeniedAt }
+    if (denied.isNotEmpty()) {
+        SwipeSection(SECTION_TITLE_DENIED, DESCRIPTION_DENIED) {
+            denied.forEach { (appKey, info) ->
+                key(appKey) {
+                    DeniedAppRow(
+                        appKey = appKey,
+                        info = info,
+                        onApprove = { onAction(it, NativeAppExceptionAction.APPROVE) },
+                        onForget = { onAction(it, NativeAppExceptionAction.DISMISS) },
+                    )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ExceptionSections(
+    exceptions: List<DeniedNativeAppKey>,
+    nativeAppTrust: NativeAppTrust,
+    onMessage: (String) -> Unit,
+    onRevoke: (DeniedNativeAppKey) -> Unit,
+) {
+    val userKeys = exceptions.toSet()
+    val builtInKeys =
+        (nativeAppTrust as? NativeAppTrust.Community)
+            ?.assetLinksByDomain
+            ?.toExceptionKeys()
+            .orEmpty()
+            .filterNot { it in userKeys }
+    val packageManager = LocalContext.current.packageManager
+    val (builtIn, notInstalled) =
+        remember(builtInKeys) {
+            builtInKeys.partition { builtInKey ->
+                runCatching {
+                    packageManager.getApplicationInfo(
+                        builtInKey.packageName.value,
+                        PackageManager.ApplicationInfoFlags.of(0L),
+                    )
+                }.isSuccess
+            }
+        }
+    if (exceptions.isNotEmpty() || builtIn.isNotEmpty()) {
+        SwipeSection(SECTION_TITLE_EXCEPTIONS) {
+            exceptions.forEach { exceptionKey ->
+                key(exceptionKey) {
+                    ExceptionRow(exceptionKey, builtIn = false, onMessage = onMessage, onRevoke = onRevoke)
+                }
+            }
+            builtIn.forEach { builtInKey ->
+                key(builtInKey) { ExceptionRow(builtInKey, builtIn = true, onMessage = onMessage) {} }
+            }
+        }
+    }
+    if (notInstalled.isNotEmpty()) {
+        NotInstalledSection(notInstalled, onMessage = onMessage)
     }
 }
 
@@ -162,6 +204,45 @@ private fun SwipeSection(
             )
         }
         content()
+    }
+}
+
+@Composable
+private fun NotInstalledSection(
+    keys: List<DeniedNativeAppKey>,
+    onMessage: (String) -> Unit,
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    Column(
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded }
+                    .padding(start = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                SECTION_TITLE_NOT_INSTALLED,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(
+                painterResource(
+                    if (expanded) R.drawable.ic_expand_less_24dp else R.drawable.ic_expand_more_24dp,
+                ),
+                contentDescription = null,
+            )
+        }
+        if (expanded) {
+            keys.forEach { builtInKey ->
+                key(builtInKey) { ExceptionRow(builtInKey, builtIn = true, onMessage = onMessage) {} }
+            }
+        }
     }
 }
 
