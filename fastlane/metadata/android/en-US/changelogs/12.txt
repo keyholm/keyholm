@@ -1,0 +1,3 @@
+- PXP: show more info instead of just exiting when ceremonies end
+- UI improvements
+- Dependencies: no more alpha versions
