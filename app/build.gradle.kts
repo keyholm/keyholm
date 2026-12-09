@@ -241,7 +241,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-core:1.13.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     implementation("com.google.zxing:core:3.5.4")
-    implementation("co.touchlab:kermit:2.2.0")
+    implementation("co.touchlab:kermit:2.2.1")
 
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")

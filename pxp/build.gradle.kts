@@ -161,7 +161,7 @@ dependencies {
     implementation("androidx.annotation:annotation:1.11.0")
     api("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("com.upokecenter:cbor:4.5.6")
-    implementation("co.touchlab:kermit:2.2.0")
+    implementation("co.touchlab:kermit:2.2.1")
     implementation("com.squareup.okio:okio:3.18.2")
 
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
