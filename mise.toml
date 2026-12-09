@@ -68,8 +68,9 @@ echo "Back up both. Losing either means you can never publish an update signed t
 
 [tasks.sign-release]
 description = "Sign the unsigned reproducible release APK with the release key, then prove it differs only by the signature"
+dir = "{{cwd}}"
 usage = '''
-arg "[unsigned]" help="path to the unsigned release APK" default="app/build/outputs/apk/release/keyholm-unsigned.apk"
+arg "<unsigned>" help="path to the unsigned release APK"
 '''
 run = '''
 set -euo pipefail
@@ -81,7 +82,7 @@ secret-tool lookup package app.keyholm kind signing-key | apksigner sign \
   --v3-signing-enabled true \
   --v4-signing-enabled false \
   --alignment-preserved \
-  --ks app/release.keystore \
+  --ks "{{config_root}}/app/release.keystore" \
   --ks-key-alias keyholm \
   --ks-pass stdin \
   --out keyholm.apk \
