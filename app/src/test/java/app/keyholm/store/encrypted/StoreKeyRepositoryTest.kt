@@ -23,6 +23,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import java.io.File
+import java.security.GeneralSecurityException
 import java.security.SecureRandom
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
@@ -91,6 +92,26 @@ class StoreKeyRepositoryTest {
             val dek = (keyset.primary.key as AesGcmKey).keyBytes.toByteArray(InsecureSecretKeyAccess.get())
 
             assertThat(stored.asList().windowed(dek.size).none { it == dek.asList() }).isTrue()
+        }
+
+    @Test
+    fun rotationReplacesTheDek() =
+        runBlocking {
+            val hmacKey = SoftwareStoreHmacKeyManager()
+            val keys = process(hmacKey)
+            val sealedBefore = keys.aead().encrypt(PLAINTEXT, AAD)
+
+            keys.addDek()
+            val both = keys.aead()
+            assertThat(both.decrypt(sealedBefore, AAD)).isEqualTo(PLAINTEXT)
+            val sealedAfter = both.encrypt(PLAINTEXT, AAD)
+
+            keys.dropOldDeks()
+            endProcess()
+            val rotated = process(hmacKey).aead()
+            assertThat(rotated.decrypt(sealedAfter, AAD)).isEqualTo(PLAINTEXT)
+            assertThat(runCatching { rotated.decrypt(sealedBefore, AAD) }.exceptionOrNull())
+                .isInstanceOf(GeneralSecurityException::class.java)
         }
 
     @Test

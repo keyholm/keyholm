@@ -41,6 +41,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.keyholm.R
 import app.keyholm.ui.common.BackButton
 import app.keyholm.ui.common.Section
+import app.keyholm.ui.common.WorkingIndicator
 import app.keyholm.ui.main.DeviceStatusRows
 import app.keyholm.ui.main.InfoRow
 import app.keyholm.ui.main.MainUiState
@@ -236,6 +237,7 @@ fun SettingsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val uiState = state as? MainUiState.Ready ?: return
+    val rotatingDek by viewModel.rotatingDek.collectAsStateWithLifecycle()
     val context = LocalContext.current
     Scaffold(
         topBar = { SettingsTopBar(onBack, onOpenHelp) },
@@ -257,5 +259,6 @@ fun SettingsScreen(
             ExperimentalSection(uiState, viewModel)
             ResetSection(viewModel)
         }
+        WorkingIndicator(rotatingDek)
     }
 }

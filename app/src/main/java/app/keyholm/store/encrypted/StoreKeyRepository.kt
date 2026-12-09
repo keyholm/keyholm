@@ -6,7 +6,9 @@ import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.dataStoreFile
 import app.keyholm.keystore.HardwareHmacKeyManager
 import app.keyholm.store.encrypted.crypto.DekWrapper
+import app.keyholm.store.encrypted.crypto.currentDekOnly
 import app.keyholm.store.encrypted.crypto.newStoreKeyset
+import app.keyholm.store.encrypted.crypto.withNewDek
 import com.google.crypto.tink.KeysetHandle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -23,6 +25,22 @@ internal class StoreKeyRepository(
     )
 
     override suspend fun keyset(): KeysetHandle = open(dataStore.data.first() ?: createKeyset())
+
+    suspend fun addDek() {
+        dataStore.updateData { it?.rekeyed(KeysetHandle::withNewDek) }
+    }
+
+    suspend fun dropOldDeks() {
+        dataStore.updateData { it?.rekeyed(KeysetHandle::currentDekOnly) }
+    }
+
+    private suspend fun StoredKeyset.rekeyed(change: (KeysetHandle) -> KeysetHandle): StoredKeyset =
+        when (this) {
+            is StoredKeyset.Device -> {
+                val key = wrapping.key(salt)
+                copy(keyset = wrapping.sealKeyset(change(wrapping.openKeyset(keyset, key)), key))
+            }
+        }
 
     private suspend fun open(stored: StoredKeyset): KeysetHandle =
         when (stored) {

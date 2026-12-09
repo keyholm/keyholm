@@ -51,7 +51,9 @@ internal class DeferredDataStore<T>(
             throw StoreLockedException(e)
         }
 
-    suspend fun close() {
+    suspend fun close() = whileClosed {}
+
+    suspend fun whileClosed(block: suspend () -> Unit) {
         mutex.withLock {
             open
                 ?.scope
@@ -59,6 +61,7 @@ internal class DeferredDataStore<T>(
                 ?.job
                 ?.cancelAndJoin()
             open = null
+            block()
         }
     }
 }

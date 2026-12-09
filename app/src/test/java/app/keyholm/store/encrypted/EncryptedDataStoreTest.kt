@@ -2,7 +2,9 @@ package app.keyholm.store.encrypted
 
 import android.app.Application
 import app.keyholm.store.PasskeyRecordsSerializer
+import app.keyholm.store.encrypted.crypto.currentDekOnly
 import app.keyholm.store.encrypted.crypto.newStoreKeyset
+import app.keyholm.store.encrypted.crypto.withNewDek
 import app.keyholm.store.proto.PasskeyRecordProto
 import app.keyholm.store.proto.PasskeyRecordsProto
 import com.google.common.truth.Truth.assertThat
@@ -24,6 +26,25 @@ class EncryptedDataStoreTest {
             .newBuilder()
             .addRecords(PasskeyRecordProto.newBuilder().setCredentialId("cred-1"))
             .build()
+
+    @Test
+    fun reencryptMovesTheFileToTheCurrentDek() =
+        runBlocking {
+            val name = "store_${System.nanoTime()}.pb"
+            var current = keyset
+            val keys =
+                object : StoreKeys {
+                    override suspend fun keyset(): KeysetHandle = current
+                }
+            val store = encryptedDataStore(context, name, PasskeyRecordsSerializer, keys, Dispatchers.IO)
+            store.updateData { records }
+
+            current = keyset.withNewDek()
+            store.reencrypt()
+            current = current.currentDekOnly()
+
+            assertThat(store.data.first()).isEqualTo(records)
+        }
 
     @Test
     fun closeReopensTheKeysetOnTheNextRead() =

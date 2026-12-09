@@ -15,18 +15,20 @@ import app.keyholm.store.proto.PasskeyRecordsProto
 class Stores(
     context: Context,
 ) {
-    private val encrypted = EncryptedStores(context)
+    private val encryptedStores = EncryptedStores(context)
 
-    val passkeys: DataStore<PasskeyRecordsProto> = encrypted.passkeys
+    val passkeys: DataStore<PasskeyRecordsProto> = encryptedStores.passkeys
 
-    val migrationPlaceholders: DataStore<MigrationPlaceholdersProto> = encrypted.migrationPlaceholders
+    val migrationPlaceholders: DataStore<MigrationPlaceholdersProto> = encryptedStores.migrationPlaceholders
 
-    val deniedNativeApps: DataStore<DeniedNativeAppsProto> = encrypted.deniedNativeApps
+    val deniedNativeApps: DataStore<DeniedNativeAppsProto> = encryptedStores.deniedNativeApps
 
     val settings: DataStore<Preferences> =
         PreferenceDataStoreFactory.create(
             produceFile = { context.preferencesDataStoreFile(SETTINGS_STORE_NAME) },
         )
 
-    fun close() = encrypted.close()
+    suspend fun rotateDek(): Result<Unit> = encryptedStores.rotateDek()
+
+    fun close() = encryptedStores.close()
 }

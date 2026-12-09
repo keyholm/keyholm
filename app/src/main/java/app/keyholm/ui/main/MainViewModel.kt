@@ -52,6 +52,7 @@ import kotlinx.coroutines.withContext
 import app.keyholm.Application as KeyholmApplication
 
 private const val STATE_STOP_TIMEOUT_MS = 5_000L
+private const val MESSAGE_DEK_ROTATED = "Store encryption key rotated."
 
 sealed interface Loadable<out T> {
     data object Loading : Loadable<Nothing>
@@ -271,6 +272,19 @@ class MainViewModel internal constructor(
     fun setPxpEnabled(enabled: Boolean) {
         viewModelScope.launch {
             withContext(dispatcher) { setPxpActivityEnabled(getApplication(), enabled) }
+            refresh()
+        }
+    }
+
+    private val _rotatingDek = MutableStateFlow(false)
+    val rotatingDek: StateFlow<Boolean> = _rotatingDek
+
+    fun rotateDek() {
+        if (!_rotatingDek.compareAndSet(expect = false, update = true)) return
+        viewModelScope.launch {
+            val rotated = writeStore { getApplication<KeyholmApplication>().stores.rotateDek() }
+            _rotatingDek.value = false
+            reportError(if (rotated) MESSAGE_DEK_ROTATED else ErrorMessages.DEK_ROTATION_FAILED)
             refresh()
         }
     }

@@ -13,6 +13,7 @@ internal object ErrorMessages {
     const val UPDATE_FAILED = "Failed to update passkey."
     const val SETTINGS_SAVE_FAILED = "Failed to update setting, check device storage."
     const val DENIAL_RECORD_FAILED = "Failed to record blocked app."
+    const val DEK_ROTATION_FAILED = "Failed to rotate store encryption key."
     const val ICON_PACK_NOT_A_PACK = "That file isn't an icon pack."
     const val ICON_PACK_INSTALL_FAILED = "Failed to save icon pack, check device storage."
     const val ICON_PACK_REMOVE_FAILED = "Failed to remove icon pack, check device storage."
