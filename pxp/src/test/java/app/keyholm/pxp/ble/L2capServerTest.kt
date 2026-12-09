@@ -71,7 +71,7 @@ class L2capServerTest {
             val peer = connectPeer()
             var accepting = false
 
-            peer.server.accept { accepting = true }.getOrThrow()
+            val _ = peer.server.accept { accepting = true }.getOrThrow()
 
             assertThat(accepting).isTrue()
         }
