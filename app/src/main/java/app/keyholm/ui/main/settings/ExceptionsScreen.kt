@@ -2,7 +2,6 @@ package app.keyholm.ui.main.settings
 
 import android.content.pm.PackageManager
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,6 +15,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -66,7 +66,7 @@ import java.text.DateFormat
 import java.util.Date
 
 private const val SECTION_TITLE_DENIED = "Denied"
-private const val SECTION_TITLE_EXCEPTIONS = "Exceptions"
+private const val SECTION_TITLE_INSTALLED_OR_APPROVED = "Installed or approved"
 private const val SECTION_TITLE_NOT_INSTALLED = "Not installed"
 private const val DESCRIPTION_DENIED =
     "Allow specific app/RP combos that were denied. Only enable apps you recognise."
@@ -163,7 +163,7 @@ private fun ExceptionSections(
             }
         }
     if (exceptions.isNotEmpty() || builtIn.isNotEmpty()) {
-        SwipeSection(SECTION_TITLE_EXCEPTIONS) {
+        SwipeSection(SECTION_TITLE_INSTALLED_OR_APPROVED) {
             exceptions.forEach { exceptionKey ->
                 key(exceptionKey) {
                     ExceptionRow(exceptionKey, builtIn = false, onMessage = onMessage, onRevoke = onRevoke)
@@ -175,7 +175,11 @@ private fun ExceptionSections(
         }
     }
     if (notInstalled.isNotEmpty()) {
-        NotInstalledSection(notInstalled, onMessage = onMessage)
+        SwipeSection(SECTION_TITLE_NOT_INSTALLED, collapsible = true) {
+            notInstalled.forEach { builtInKey ->
+                key(builtInKey) { ExceptionRow(builtInKey, builtIn = true, onMessage = onMessage) {} }
+            }
+        }
     }
 }
 
@@ -183,64 +187,50 @@ private fun ExceptionSections(
 private fun SwipeSection(
     title: String,
     description: String? = null,
+    collapsible: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    Column(
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(
-            title,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(start = 8.dp),
-        )
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val titlePadding = if (collapsible) 0.dp else 8.dp
+    Column(modifier = Modifier.padding(start = 16.dp, top = titlePadding, end = 16.dp, bottom = 8.dp)) {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                title,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.weight(1f),
+            )
+            if (collapsible) {
+                IconButton(onClick = { expanded = !expanded }) {
+                    Icon(
+                        painterResource(
+                            if (expanded) R.drawable.ic_expand_less_24dp else R.drawable.ic_expand_more_24dp,
+                        ),
+                        contentDescription = if (expanded) "Hide $title" else "Show $title",
+                    )
+                }
+            }
+        }
         if (description != null) {
             Text(
                 description,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 8.dp),
+                modifier = Modifier.padding(start = 8.dp, top = 8.dp),
             )
         }
-        content()
-    }
-}
-
-@Composable
-private fun NotInstalledSection(
-    keys: List<DeniedNativeAppKey>,
-    onMessage: (String) -> Unit,
-) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    Column(
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .clickable { expanded = !expanded }
-                    .padding(start = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                SECTION_TITLE_NOT_INSTALLED,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.weight(1f),
-            )
-            Icon(
-                painterResource(
-                    if (expanded) R.drawable.ic_expand_less_24dp else R.drawable.ic_expand_more_24dp,
-                ),
-                contentDescription = null,
-            )
-        }
-        if (expanded) {
-            keys.forEach { builtInKey ->
-                key(builtInKey) { ExceptionRow(builtInKey, builtIn = true, onMessage = onMessage) {} }
+        if (!collapsible || expanded) {
+            Column(
+                modifier = Modifier.padding(top = titlePadding),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                content()
             }
         }
     }
