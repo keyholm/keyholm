@@ -1,0 +1,3 @@
+- Rotate store DEK: Provides some protection in a very specific scenario.
+  If app memory is ever compromised and the store DEK is extracted,
+  this option would make that DEK useless against later copies of the stores.
