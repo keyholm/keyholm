@@ -17,15 +17,15 @@ backend = "cargo:cargo-ndk"
 specifiers = ["latest"]
 
 [[tools.gradle]]
-version = "9.9.3"
+version = "9.9.4"
 backend = "aqua:gradle/gradle-distributions"
-specifiers = ["9.9.3"]
+specifiers = ["9.9.4"]
 
 [tools.gradle."platforms.linux-x64"]
-checksum = "sha256:4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b"
+checksum = "sha256:b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b"
 checksum_source = "mise-versions"
-url = "https://github.com/gradle/gradle-distributions/releases/download/v9.9.3/gradle-9.9.3-bin.zip"
-url_api = "https://api.github.com/repos/gradle/gradle-distributions/releases/assets/800784930"
+url = "https://github.com/gradle/gradle-distributions/releases/download/v9.9.4/gradle-9.9.4-bin.zip"
+url_api = "https://api.github.com/repos/gradle/gradle-distributions/releases/assets/860595845"
 
 [[tools.java]]
 version = "temurin-25.0.5.1+2.0.LTS"
