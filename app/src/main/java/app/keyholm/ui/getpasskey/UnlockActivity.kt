@@ -39,6 +39,8 @@ class UnlockActivity internal constructor(
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0)
+        overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
         val request = PendingIntentHandler.retrieveBeginGetCredentialRequest(intent)
         if (request == null) {
             cancel()

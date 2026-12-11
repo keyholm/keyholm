@@ -145,6 +145,8 @@ class Activity internal constructor(
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0)
+        overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
 
         // The user has already selected one of our entries by this point.
         val providerRequest = PendingIntentHandler.retrieveProviderGetCredentialRequest(intent)
