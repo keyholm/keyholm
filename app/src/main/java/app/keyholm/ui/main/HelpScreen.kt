@@ -168,7 +168,7 @@ private val HELP_BODY_TRUST_BEHAVIOR =
 
 private val HELP_BODY_KEY_CREATION =
     """
-    Keyholm, by default, sends a unique GUID, called the [AAGUID]($WEBAUTHN_AAGUID), to indentify itself to the RP.
+    Keyholm, by default, sends a unique GUID, called the [AAGUID]($WEBAUTHN_AAGUID), to identify itself to the RP.
     This can be disabled. Note that attestation always reveals Keyholm as the authenticator.
 
     Every key can be protected either by only [biometrics]($ANDROID_BIOMETRIC_AUTH),
