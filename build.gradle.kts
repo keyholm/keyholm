@@ -10,7 +10,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization") version "2.5.0" apply false
     id("com.google.protobuf") version "0.10.1" apply false
     id("com.diffplug.spotless") version "8.12.0"
-    id("dev.detekt") version "2.0.0-alpha.7" apply false
+    id("dev.detekt") version "2.0.0-alpha.8" apply false
 }
 
 spotless {
