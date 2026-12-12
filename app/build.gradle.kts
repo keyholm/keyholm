@@ -160,6 +160,7 @@ android {
 tasks.withType<Test>().configureEach {
     jvmArgs(
         "--enable-native-access=ALL-UNNAMED",
+        "--sun-misc-unsafe-memory-access=allow",
         "--add-opens=java.base/java.lang=ALL-UNNAMED",
         "--add-opens=java.base/java.lang.ref=ALL-UNNAMED",
         "--add-opens=java.base/java.io=ALL-UNNAMED",
