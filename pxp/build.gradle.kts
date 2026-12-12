@@ -121,6 +121,7 @@ tasks.withType<Test>().configureEach {
         events("passed", "skipped", "failed")
     }
     jvmArgs(
+        "--enable-native-access=ALL-UNNAMED",
         "--add-opens=java.base/java.lang=ALL-UNNAMED",
         "--add-opens=java.base/java.lang.ref=ALL-UNNAMED",
         "--add-opens=java.base/java.io=ALL-UNNAMED",

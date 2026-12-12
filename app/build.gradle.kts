@@ -159,6 +159,7 @@ android {
 // Robolectric reflects into JDK internals that JPMS keeps closed by default.
 tasks.withType<Test>().configureEach {
     jvmArgs(
+        "--enable-native-access=ALL-UNNAMED",
         "--add-opens=java.base/java.lang=ALL-UNNAMED",
         "--add-opens=java.base/java.lang.ref=ALL-UNNAMED",
         "--add-opens=java.base/java.io=ALL-UNNAMED",
