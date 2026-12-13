@@ -7,6 +7,7 @@ import app.keyholm.keystore.PasskeyKeyManager
 import app.keyholm.store.PasskeyRecord
 import app.keyholm.store.PasskeyRepository
 import app.keyholm.util.logger
+import arrow.core.Either
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import java.security.GeneralSecurityException
@@ -22,83 +23,83 @@ class AssertionKeyMaterial(
     private val keyManager by lazy { PasskeyKeyManager() }
     private val log = logger()
 
-    suspend fun signatureFor(record: PasskeyRecord): KeyAccess<Signature> =
+    suspend fun signatureFor(record: PasskeyRecord): Either<KeyFailure, Signature> =
         try {
-            KeyAccess.Success(withContext(dispatcher) { keyManager.signatureFor(record.credentialId, record.keystore.coseAlgorithm) })
+            Either.Right(withContext(dispatcher) { keyManager.signatureFor(record.credentialId, record.keystore.coseAlgorithm) })
         } catch (e: KeyPermanentlyInvalidatedException) {
             log.e(e) { "signatureFor failed" }
             markLikelyInvalid(record)
-            KeyAccess.Failure(KeyFailure.KeyInvalidated)
+            Either.Left(KeyFailure.KeyInvalidated)
         } catch (e: UnrecoverableKeyException) {
             log.e(e) { "signatureFor failed" }
-            KeyAccess.Failure(KeyFailure.KeyMissing)
+            Either.Left(KeyFailure.KeyMissing)
         } catch (e: GeneralSecurityException) {
             log.e(e) { "signatureFor failed" }
-            KeyAccess.Failure(KeyFailure.SecurityError)
+            Either.Left(KeyFailure.SecurityError)
         }
 
-    suspend fun macFor(record: PasskeyRecord): KeyAccess<Mac> =
+    suspend fun macFor(record: PasskeyRecord): Either<KeyFailure, Mac> =
         try {
-            KeyAccess.Success(withContext(dispatcher) { keyManager.macFor(record.credentialId) })
+            Either.Right(withContext(dispatcher) { keyManager.macFor(record.credentialId) })
         } catch (e: KeyPermanentlyInvalidatedException) {
             log.e(e) { "macFor failed" }
             markLikelyInvalid(record)
-            KeyAccess.Failure(KeyFailure.KeyInvalidated)
+            Either.Left(KeyFailure.KeyInvalidated)
         } catch (e: UnrecoverableKeyException) {
             log.e(e) { "macFor failed" }
-            KeyAccess.Failure(KeyFailure.KeyMissing)
+            Either.Left(KeyFailure.KeyMissing)
         } catch (e: GeneralSecurityException) {
             log.e(e) { "macFor failed" }
-            KeyAccess.Failure(KeyFailure.SecurityError)
+            Either.Left(KeyFailure.SecurityError)
         }
 
-    suspend fun authenticatorsFor(record: PasskeyRecord): KeyAccess<AuthenticatorPolicy> =
+    suspend fun authenticatorsFor(record: PasskeyRecord): Either<KeyFailure, AuthenticatorPolicy> =
         try {
-            KeyAccess.Success(
+            Either.Right(
                 withContext(dispatcher) { keyManager.allowedAuthenticatorsFor(record.credentialId, record.keystore.coseAlgorithm) },
             )
         } catch (e: UnrecoverableKeyException) {
             log.e(e) { "authenticatorsFor failed" }
-            KeyAccess.Failure(KeyFailure.KeyMissing)
+            Either.Left(KeyFailure.KeyMissing)
         } catch (e: GeneralSecurityException) {
             log.e(e) { "authenticatorsFor failed" }
-            KeyAccess.Failure(KeyFailure.SecurityError)
+            Either.Left(KeyFailure.SecurityError)
         } catch (e: ProviderException) {
             log.e(e) { "authenticatorsFor failed" }
-            KeyAccess.Failure(KeyFailure.HardwareError(e))
+            Either.Left(KeyFailure.HardwareError(e))
         }
 
-    suspend fun hmacAuthenticatorsFor(record: PasskeyRecord): KeyAccess<AuthenticatorPolicy> =
+    suspend fun hmacAuthenticatorsFor(record: PasskeyRecord): Either<KeyFailure, AuthenticatorPolicy> =
         try {
-            KeyAccess.Success(withContext(dispatcher) { keyManager.allowedAuthenticatorsForHmac(record.credentialId) })
+            Either.Right(withContext(dispatcher) { keyManager.allowedAuthenticatorsForHmac(record.credentialId) })
         } catch (e: UnrecoverableKeyException) {
             log.e(e) { "hmacAuthenticatorsFor failed" }
-            KeyAccess.Failure(KeyFailure.KeyMissing)
+            Either.Left(KeyFailure.KeyMissing)
         } catch (e: GeneralSecurityException) {
             log.e(e) { "hmacAuthenticatorsFor failed" }
-            KeyAccess.Failure(KeyFailure.SecurityError)
+            Either.Left(KeyFailure.SecurityError)
         }
 
-    suspend fun generatePrfKey(record: PasskeyRecord): KeyAccess<KeySecurityLevel> =
+    suspend fun generatePrfKey(record: PasskeyRecord): Either<KeyFailure, KeySecurityLevel> =
         try {
             val generation =
                 withContext(dispatcher) { keyManager.generateHmacKeyFor(record.credentialId, record.keystore.coseAlgorithm) }
             when (generation) {
                 is PasskeyKeyManager.HmacKeyGeneration.Generated -> {
-                    KeyAccess.Success(generation.securityLevel)
+                    Either.Right(generation.securityLevel)
                 }
 
                 PasskeyKeyManager.HmacKeyGeneration.NoSecureHardware -> {
                     log.e { "failed to generate prf key: no secure hardware" }
-                    KeyAccess.Failure(KeyFailure.SecureElementUnavailable.Prf)
+                    Either.Left(KeyFailure.SecureElementUnavailable.Prf)
                 }
             }
         } catch (e: GeneralSecurityException) {
             log.e(e) { "failed to generate prf key" }
-            KeyAccess.Failure(KeyFailure.SecurityError)
+            Either.Left(KeyFailure.SecurityError)
         } catch (e: ProviderException) {
             log.e(e) { "failed to generate prf key" }
-            KeyAccess.Failure(KeyFailure.HardwareError(e))
+            Either.Left(KeyFailure.HardwareError(e))
         }
 
     private suspend fun markLikelyInvalid(record: PasskeyRecord) {

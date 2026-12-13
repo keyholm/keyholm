@@ -32,6 +32,8 @@ import app.keyholm.webauthn.TrustPolicy
 import app.keyholm.webauthn.discoverableRequested
 import app.keyholm.webauthn.parseCreationOptions
 import app.keyholm.webauthn.resolveTrustDecision
+import arrow.core.Either
+import arrow.core.flatMap
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.first
@@ -49,27 +51,24 @@ internal class RegistrationRequestResolver(
     private val dispatcher: CoroutineDispatcher,
     private val prompts: RegistrationPrompts,
 ) {
-    suspend fun prepareRegistration(offer: CreationOffer): Registration<RegistrationContext> {
+    suspend fun prepareRegistration(offer: CreationOffer): Either<RegistrationFailure, RegistrationContext> {
         val existing =
             readStore { passkeyRepo.activePasskeys.first() }
-                ?: return Registration.Interrupted(ErrorMessages.CHECK_EXISTING_FAILED)
+                ?: return Either.Left(RegistrationFailure.Interrupted(ErrorMessages.CHECK_EXISTING_FAILED))
 
-        return when (val request = retrieveValidatedRequest()) {
-            is Registration.Failed -> request
-            is Registration.Ready -> resolveValidatedRegistration(request.value, existing, offer)
-        }
+        return retrieveValidatedRequest().flatMap { resolveValidatedRegistration(it, existing, offer) }
     }
 
     private suspend fun resolveValidatedRegistration(
         request: CreateRequest,
         existing: List<PasskeyRecord>,
         offer: CreationOffer,
-    ): Registration<RegistrationContext> {
+    ): Either<RegistrationFailure, RegistrationContext> {
         val options = request.options
         val rpId = RpId(options.rp.id)
         val accepted =
             readStore { deniedAppsRepo.accepted.first() }
-                ?: return Registration.Interrupted(ErrorMessages.EXCEPTIONS_READ_FAILED)
+                ?: return Either.Left(RegistrationFailure.Interrupted(ErrorMessages.EXCEPTIONS_READ_FAILED))
 
         val decision =
             context.resolveTrustDecision(
@@ -81,7 +80,7 @@ internal class RegistrationRequestResolver(
             )
         val caller =
             when (decision) {
-                is TrustDecision.Denied -> return denyRegistration(decision)
+                is TrustDecision.Denied -> return Either.Left(denyRegistration(decision))
                 is TrustDecision.Allowed -> decision.caller
             }
 
@@ -90,10 +89,10 @@ internal class RegistrationRequestResolver(
                 B64.dec(options.user.id)
             } catch (e: IllegalArgumentException) {
                 log.e(e) { "couldn't decode user.id" }
-                return Registration.MalformedRequest(EncodingError(), "user.id is not valid base64url")
+                return Either.Left(RegistrationFailure.MalformedRequest(EncodingError(), "user.id is not valid base64url"))
             }
         if (userId.size !in USER_ID_BYTES) {
-            return Registration.MalformedRequest(DataError(), "user.id must be 1 to 64 bytes")
+            return Either.Left(RegistrationFailure.MalformedRequest(DataError(), "user.id must be 1 to 64 bytes"))
         }
         val info =
             RegistrantInfo(
@@ -123,19 +122,19 @@ internal class RegistrationRequestResolver(
         offer: CreationOffer,
         caller: Caller.Trusted,
         info: RegistrantInfo,
-    ): Registration<RegistrationContext> {
+    ): Either<RegistrationFailure, RegistrationContext> {
         val options = request.options
-        val choice = prompts.resolveCreationChoice(request, offer) ?: return Registration.Canceled()
+        val choice = prompts.resolveCreationChoice(request, offer) ?: return Either.Left(RegistrationFailure.Canceled())
 
         val prfEvalInputs =
             try {
                 PrfExtension.inputsForCreation(options)
             } catch (e: IllegalArgumentException) {
                 log.e(e) { "couldn't decode PRF salt" }
-                return Registration.MalformedRequest(EncodingError(), "prf salt is not valid base64url")
+                return Either.Left(RegistrationFailure.MalformedRequest(EncodingError(), "prf salt is not valid base64url"))
             }
 
-        return Registration.Ready(
+        return Either.Right(
             RegistrationContext(
                 info = info,
                 challenge = options.challenge,
@@ -149,7 +148,7 @@ internal class RegistrationRequestResolver(
         )
     }
 
-    private suspend fun denyRegistration(decision: TrustDecision.Denied): Registration.Failed {
+    private suspend fun denyRegistration(decision: TrustDecision.Denied): RegistrationFailure {
         if (decision is TrustDecision.Denied.NativeApp) {
             val ref = decision.ref
             deniedAppsRepo.record(ref.rpId, ref.packageName, ref.certFingerprints).onFailure {
@@ -157,38 +156,30 @@ internal class RegistrationRequestResolver(
                 Toast.makeText(context, ErrorMessages.DENIAL_RECORD_FAILED, Toast.LENGTH_LONG).show()
             }
         }
-        return Registration.NoCreateOption(decision.message)
+        return RegistrationFailure.NoCreateOption(decision.message)
     }
 
-    private fun parseOptions(requestJson: String): Registration<CreationOptions> =
+    private fun parseOptions(requestJson: String): Either<RegistrationFailure, CreationOptions> =
         try {
-            Registration.Ready(parseCreationOptions(requestJson))
+            Either.Right(parseCreationOptions(requestJson))
         } catch (e: InvalidOptionsException) {
             log.e(e) { "invalid creation options" }
-            Registration.MalformedRequest(DataError(), e.detail)
+            Either.Left(RegistrationFailure.MalformedRequest(DataError(), e.detail))
         } catch (e: SerializationException) {
             log.e(e) { "couldn't parse the creation options" }
-            Registration.MalformedRequest(EncodingError(), "requestJson is not valid creation options")
+            Either.Left(RegistrationFailure.MalformedRequest(EncodingError(), "requestJson is not valid creation options"))
         }
 
-    private fun retrieveValidatedRequest(): Registration<CreateRequest> {
+    private fun retrieveValidatedRequest(): Either<RegistrationFailure, CreateRequest> {
         val providerRequest = PendingIntentHandler.retrieveProviderCreateCredentialRequest(intent)
         val callingRequest = providerRequest?.callingRequest
         return when {
             providerRequest == null || callingRequest !is CreatePublicKeyCredentialRequest -> {
-                Registration.Internal()
+                Either.Left(RegistrationFailure.Internal())
             }
 
             else -> {
-                when (val parsed = parseOptions(callingRequest.requestJson)) {
-                    is Registration.Failed -> {
-                        parsed
-                    }
-
-                    is Registration.Ready -> {
-                        Registration.Ready(CreateRequest(providerRequest, callingRequest, parsed.value))
-                    }
-                }
+                parseOptions(callingRequest.requestJson).map { CreateRequest(providerRequest, callingRequest, it) }
             }
         }
     }

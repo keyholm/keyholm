@@ -41,41 +41,35 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import java.security.Signature
 
-internal sealed interface Registration<out T> {
-    data class Ready<T>(
-        val value: T,
-    ) : Registration<T>
-
-    sealed interface Failed : Registration<Nothing> {
-        val toastMessage: String?
-    }
+internal sealed interface RegistrationFailure {
+    val toastMessage: String?
 
     data class Internal(
         override val toastMessage: String? = null,
-    ) : Failed
+    ) : RegistrationFailure
 
     data class MalformedRequest(
         val domError: DomError,
         val detail: String,
-    ) : Failed {
+    ) : RegistrationFailure {
         override val toastMessage = ErrorMessages.MALFORMED_REQUEST
     }
 
-    data object AlreadyRegistered : Failed {
+    data object AlreadyRegistered : RegistrationFailure {
         override val toastMessage = ErrorMessages.ALREADY_REGISTERED
     }
 
     data class NoCreateOption(
         override val toastMessage: String? = null,
-    ) : Failed
+    ) : RegistrationFailure
 
     data class Interrupted(
         override val toastMessage: String? = null,
-    ) : Failed
+    ) : RegistrationFailure
 
     data class Canceled(
         override val toastMessage: String? = null,
-    ) : Failed
+    ) : RegistrationFailure
 }
 
 internal data class CreateRequest(

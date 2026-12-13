@@ -53,19 +53,3 @@ internal class Ctap2Response(
 
     fun encode(): ByteArray = byteArrayOf(status.code.toByte()) + body
 }
-
-internal sealed interface Ctap2Result<out T> {
-    data class Ok<T>(
-        val value: T,
-    ) : Ctap2Result<T>
-
-    data class Rejected(
-        val status: Ctap2Status,
-    ) : Ctap2Result<Nothing>
-}
-
-internal inline fun <T, R> Ctap2Result<T>.then(next: (T) -> Ctap2Result<R>): Ctap2Result<R> =
-    when (this) {
-        is Ctap2Result.Ok -> next(value)
-        is Ctap2Result.Rejected -> this
-    }

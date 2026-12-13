@@ -8,6 +8,8 @@ import app.keyholm.provider.AttestationOffer
 import app.keyholm.provider.CreationOffer
 import app.keyholm.provider.preferRpName
 import app.keyholm.ui.common.CryptoPrompt
+import arrow.core.Either
+import arrow.core.flatMap
 
 internal typealias CreationOptionsChooser = suspend (prompt: CreationOptionsPrompt) -> CreationChoice?
 
@@ -47,33 +49,27 @@ internal class RegistrationPrompts(
         request: CreateRequest,
         offer: CreationOffer,
         info: RegistrantInfo,
-    ): Registration<RegistrationContext> {
-        val choice = resolveCreationChoice(request, offer) ?: return Registration.Canceled()
-        return when (val r = keyMaterial.resolveAuthenticators(offer.authenticators)) {
-            is Registration.Failed -> {
-                r
-            }
-
-            // WebAuthn 6.3.2: the gesture authorizes disclosing that the credential exists.
-            is Registration.Ready -> {
-                if (
-                    cryptoPrompt.confirm(
-                        title = "Create passkey",
-                        allowedAuthenticators = r.value,
-                        content =
-                            registrationPromptContent(
-                                context,
-                                info,
-                                choice.algorithm,
-                                choice.includeAttestation,
-                                intent.preferRpName(),
-                            ),
-                    )
-                ) {
-                    Registration.AlreadyRegistered
-                } else {
-                    Registration.Canceled()
-                }
+    ): Either<RegistrationFailure, RegistrationContext> {
+        val choice = resolveCreationChoice(request, offer) ?: return Either.Left(RegistrationFailure.Canceled())
+        // WebAuthn 6.3.2: the gesture authorizes disclosing that the credential exists.
+        return keyMaterial.resolveAuthenticators(offer.authenticators).flatMap { authenticators ->
+            if (
+                cryptoPrompt.confirm(
+                    title = "Create passkey",
+                    allowedAuthenticators = authenticators,
+                    content =
+                        registrationPromptContent(
+                            context,
+                            info,
+                            choice.algorithm,
+                            choice.includeAttestation,
+                            intent.preferRpName(),
+                        ),
+                )
+            ) {
+                Either.Left(RegistrationFailure.AlreadyRegistered)
+            } else {
+                Either.Left(RegistrationFailure.Canceled())
             }
         }
     }

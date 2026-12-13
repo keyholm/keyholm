@@ -1,8 +1,8 @@
 package app.keyholm.ctap.requests
 
-import app.keyholm.ctap.Ctap2Result
 import app.keyholm.ctap.Ctap2Status
-import app.keyholm.ctap.then
+import arrow.core.Either
+import arrow.core.flatMap
 import com.upokecenter.cbor.CBORObject
 import com.upokecenter.cbor.CBORType
 
@@ -12,21 +12,21 @@ internal data class OptionFlags(
     val uv: Boolean?,
 )
 
-private fun CBORObject.flag(key: String): Ctap2Result<Boolean?> {
-    val value = GetOrDefault(key, null) ?: return Ctap2Result.Ok(null)
+private fun CBORObject.flag(key: String): Either<Ctap2Status, Boolean?> {
+    val value = GetOrDefault(key, null) ?: return Either.Right(null)
     return if (value.type == CBORType.Boolean) {
-        Ctap2Result.Ok(value.AsBoolean())
+        Either.Right(value.AsBoolean())
     } else {
-        Ctap2Result.Rejected(Ctap2Status.CBOR_UNEXPECTED_TYPE)
+        Either.Left(Ctap2Status.CBOR_UNEXPECTED_TYPE)
     }
 }
 
-internal fun optionFlags(raw: CBORObject?): Ctap2Result<OptionFlags> {
-    if (raw == null) return Ctap2Result.Ok(OptionFlags(rk = null, up = null, uv = null))
-    if (raw.type != CBORType.Map) return Ctap2Result.Rejected(Ctap2Status.CBOR_UNEXPECTED_TYPE)
-    return raw.flag("rk").then { rk ->
-        raw.flag("up").then { up ->
-            raw.flag("uv").then { uv -> Ctap2Result.Ok(OptionFlags(rk, up, uv)) }
+internal fun optionFlags(raw: CBORObject?): Either<Ctap2Status, OptionFlags> {
+    if (raw == null) return Either.Right(OptionFlags(rk = null, up = null, uv = null))
+    if (raw.type != CBORType.Map) return Either.Left(Ctap2Status.CBOR_UNEXPECTED_TYPE)
+    return raw.flag("rk").flatMap { rk ->
+        raw.flag("up").flatMap { up ->
+            raw.flag("uv").map { uv -> OptionFlags(rk, up, uv) }
         }
     }
 }

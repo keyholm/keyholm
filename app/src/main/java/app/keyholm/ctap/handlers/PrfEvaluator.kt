@@ -1,7 +1,6 @@
 package app.keyholm.ctap.handlers
 
 import app.keyholm.authenticator.AssertionKeyMaterial
-import app.keyholm.authenticator.KeyAccess
 import app.keyholm.ctap.PrfResults
 import app.keyholm.ctap.PrfSalts
 import app.keyholm.ctap.requests.EXTENSION_PRF
@@ -43,23 +42,18 @@ internal class PrfEvaluator(
         record: PasskeyRecord,
         salts: PrfSalts,
     ): PrfResults? =
-        when (
-            val r =
-                prfPrompt.evaluate(
-                    macFor = { keys.macFor(record) },
-                    authenticatorsFor = { keys.hmacAuthenticatorsFor(record) },
-                    salts = salts,
-                    content =
-                        prfPromptContent(
-                            requester = "The device whose QR code you scanned",
-                            declineAction = "continue anyway",
-                            rp = record.rp,
-                            user = record.user,
-                            preferRpName = preferRpName,
-                        ),
-                )
-        ) {
-            is KeyAccess.Failure -> null
-            is KeyAccess.Success -> r.value
-        }
+        prfPrompt
+            .evaluate(
+                macFor = { keys.macFor(record) },
+                authenticatorsFor = { keys.hmacAuthenticatorsFor(record) },
+                salts = salts,
+                content =
+                    prfPromptContent(
+                        requester = "The device whose QR code you scanned",
+                        declineAction = "continue anyway",
+                        rp = record.rp,
+                        user = record.user,
+                        preferRpName = preferRpName,
+                    ),
+            ).getOrNull()
 }

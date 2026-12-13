@@ -1,9 +1,9 @@
 package app.keyholm.ctap.requests
 
 import app.keyholm.ctap.CredentialId
-import app.keyholm.ctap.Ctap2Result
 import app.keyholm.ctap.Ctap2Status
 import app.keyholm.ctap.byteStringOrNull
+import arrow.core.Either
 import com.upokecenter.cbor.CBORObject
 import com.upokecenter.cbor.CBORType
 
@@ -16,9 +16,9 @@ internal fun credentialIds(descriptors: CBORObject?): Set<CredentialId> {
 internal fun checkPinUvAuth(
     param: CBORObject?,
     protocol: CBORObject?,
-): Ctap2Result<Unit> =
+): Either<Ctap2Status, Unit> =
     when {
-        param == null -> Ctap2Result.Ok(Unit)
-        protocol == null -> Ctap2Result.Rejected(Ctap2Status.MISSING_PARAMETER)
-        else -> Ctap2Result.Rejected(Ctap2Status.INVALID_PARAMETER)
+        param == null -> Either.Right(Unit)
+        protocol == null -> Either.Left(Ctap2Status.MISSING_PARAMETER)
+        else -> Either.Left(Ctap2Status.INVALID_PARAMETER)
     }

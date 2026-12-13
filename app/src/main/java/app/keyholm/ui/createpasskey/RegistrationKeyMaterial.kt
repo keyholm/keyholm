@@ -21,6 +21,8 @@ import app.keyholm.ui.common.message
 import app.keyholm.ui.common.resolveCreateAuthenticators
 import app.keyholm.util.logger
 import app.keyholm.webauthn.SigningInput
+import arrow.core.Either
+import arrow.core.getOrElse
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 
@@ -36,10 +38,10 @@ internal class RegistrationKeyMaterial(
 
     suspend fun discard(credentialId: CredentialId) = keys.discard(credentialId)
 
-    suspend fun resolveAuthenticators(policy: AuthenticatorPolicy): Registration<AuthenticatorPolicy> =
+    suspend fun resolveAuthenticators(policy: AuthenticatorPolicy): Either<RegistrationFailure, AuthenticatorPolicy> =
         when (val r = withContext(dispatcher) { resolveCreateAuthenticators(context, policy) }) {
-            is AuthenticatorsResolution.Ready -> Registration.Ready(r.value)
-            is AuthenticatorsResolution.Unavailable -> Registration.NoCreateOption(r.message)
+            is AuthenticatorsResolution.Ready -> Either.Right(r.value)
+            is AuthenticatorsResolution.Unavailable -> Either.Left(RegistrationFailure.NoCreateOption(r.message))
         }
 
     suspend fun create(
@@ -48,12 +50,8 @@ internal class RegistrationKeyMaterial(
         clientDataHash: ClientDataHash,
         createAuthenticators: AuthenticatorPolicy,
         invalidateOnBiometricEnrollment: Boolean,
-    ): Registration<KeyCreation> {
-        val authenticators =
-            when (val r = resolveAuthenticators(createAuthenticators)) {
-                is Registration.Failed -> return r
-                is Registration.Ready -> r.value
-            }
+    ): Either<RegistrationFailure, KeyCreation> {
+        val authenticators = resolveAuthenticators(createAuthenticators).getOrElse { return Either.Left(it) }
         val request =
             PasskeyKeyManager.CredentialKeyRequest(
                 credentialId = credentialId,
@@ -74,7 +72,7 @@ internal class RegistrationKeyMaterial(
                         aaguid,
                         request.algorithm,
                     )
-                Registration.Ready(
+                Either.Right(
                     KeyCreation.Created(
                         KeyMaterial(
                             authenticators = request.authenticators,
@@ -89,27 +87,27 @@ internal class RegistrationKeyMaterial(
             }
 
             CredentialKeyCreation.DevicePropertiesUnavailable -> {
-                Registration.Ready(KeyCreation.DevicePropertiesUnavailable)
+                Either.Right(KeyCreation.DevicePropertiesUnavailable)
             }
 
             is CredentialKeyCreation.Failed -> {
-                Registration.Internal(created.failure.message(ErrorMessages.SECURITY_ERROR_CREATE))
+                Either.Left(RegistrationFailure.Internal(created.failure.message(ErrorMessages.SECURITY_ERROR_CREATE)))
             }
         }
     }
 
-    suspend fun persist(record: PasskeyRecord): Registration<Unit> =
+    suspend fun persist(record: PasskeyRecord): Either<RegistrationFailure, Unit> =
         passkeyRepo.put(record).fold(
             onSuccess = {
                 migrationRepo.delete(record.rp.id, record.user.name).onFailure { error ->
                     log.e(error) { "placeholder cleanup failed" }
                     Toast.makeText(context, ErrorMessages.PLACEHOLDER_CLEANUP_FAILED, Toast.LENGTH_LONG).show()
                 }
-                Registration.Ready(Unit)
+                Either.Right(Unit)
             },
             onFailure = {
                 log.e(it) { "saving passkey failed" }
-                Registration.Interrupted(ErrorMessages.SAVE_FAILED)
+                Either.Left(RegistrationFailure.Interrupted(ErrorMessages.SAVE_FAILED))
             },
         )
 }

@@ -1,23 +1,24 @@
 package app.keyholm.ui.getpasskey
 
 import app.keyholm.authenticator.AssertionKeyMaterial
-import app.keyholm.authenticator.KeyAccess
 import app.keyholm.authenticator.KeyFailure
 import app.keyholm.keystore.AuthenticatorPolicy
 import app.keyholm.store.PasskeyRecord
 import app.keyholm.store.PasskeyRepository
 import app.keyholm.ui.common.ErrorMessages
-import app.keyholm.ui.common.Outcome
 import app.keyholm.ui.common.message
 import app.keyholm.util.logger
+import arrow.core.Either
+import arrow.core.getOrElse
 import kotlinx.coroutines.CoroutineDispatcher
 import java.security.Signature
 
-private fun <T> KeyAccess<T>.toOutcome(): Outcome<T> =
-    when (this) {
-        is KeyAccess.Success -> Outcome.Success(value)
-        is KeyAccess.Failure -> Outcome.Failure(failure.message(ErrorMessages.SECURITY_ERROR_GET))
-    }
+internal data class SignInFailure(
+    val toastMessage: String?,
+)
+
+private fun <T> Either<KeyFailure, T>.orSignInFailure(): Either<SignInFailure, T> =
+    mapLeft { SignInFailure(it.message(ErrorMessages.SECURITY_ERROR_GET)) }
 
 internal class SignInKeyMaterial(
     private val passkeyRepo: PasskeyRepository,
@@ -26,39 +27,31 @@ internal class SignInKeyMaterial(
     val keys = AssertionKeyMaterial(passkeyRepo, dispatcher)
     private val log = logger()
 
-    suspend fun signFor(record: PasskeyRecord): Outcome<Signature> = keys.signatureFor(record).toOutcome()
+    suspend fun signFor(record: PasskeyRecord): Either<SignInFailure, Signature> = keys.signatureFor(record).orSignInFailure()
 
-    suspend fun setUpPrf(record: PasskeyRecord): Outcome<PasskeyRecord> {
+    suspend fun setUpPrf(record: PasskeyRecord): Either<SignInFailure, PasskeyRecord> {
         val securityLevel =
-            when (val generated = keys.generatePrfKey(record)) {
-                is KeyAccess.Failure -> {
-                    val message =
-                        when (val failure = generated.failure) {
-                            is KeyFailure.SecureElementUnavailable -> failure.message(ErrorMessages.PRF_SETUP_FAILED)
-                            else -> ErrorMessages.PRF_SETUP_FAILED
-                        }
-                    return Outcome.Failure(message)
-                }
-
-                is KeyAccess.Success -> {
-                    generated.value
-                }
+            keys.generatePrfKey(record).getOrElse { failure ->
+                val message =
+                    when (failure) {
+                        is KeyFailure.SecureElementUnavailable -> failure.message(ErrorMessages.PRF_SETUP_FAILED)
+                        else -> ErrorMessages.PRF_SETUP_FAILED
+                    }
+                return Either.Left(SignInFailure(message))
             }
         val updated = record.copy(keystore = record.keystore.copy(prfSecurityLevel = securityLevel))
-        return when (updateRecord(updated)) {
-            is Outcome.Failure -> Outcome.Failure(ErrorMessages.PRF_SETUP_FAILED)
-            is Outcome.Success -> Outcome.Success(updated)
-        }
+        return updateRecord(updated).map { updated }.mapLeft { SignInFailure(ErrorMessages.PRF_SETUP_FAILED) }
     }
 
-    suspend fun authenticatorsFor(record: PasskeyRecord): Outcome<AuthenticatorPolicy> = keys.authenticatorsFor(record).toOutcome()
+    suspend fun authenticatorsFor(record: PasskeyRecord): Either<SignInFailure, AuthenticatorPolicy> =
+        keys.authenticatorsFor(record).orSignInFailure()
 
-    suspend fun updateRecord(record: PasskeyRecord): Outcome<Unit> =
+    suspend fun updateRecord(record: PasskeyRecord): Either<SignInFailure, Unit> =
         passkeyRepo.update(record).fold(
-            onSuccess = { Outcome.Success(Unit) },
+            onSuccess = { Either.Right(Unit) },
             onFailure = {
                 log.e(it) { "updateRecord failed" }
-                Outcome.Failure(ErrorMessages.UPDATE_FAILED)
+                Either.Left(SignInFailure(ErrorMessages.UPDATE_FAILED))
             },
         )
 }

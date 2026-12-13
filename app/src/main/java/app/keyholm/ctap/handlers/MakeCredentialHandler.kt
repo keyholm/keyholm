@@ -12,7 +12,6 @@ import app.keyholm.authenticator.availableMlDsaSupport
 import app.keyholm.ctap.AuthenticatorData
 import app.keyholm.ctap.CredentialId
 import app.keyholm.ctap.Ctap2Response
-import app.keyholm.ctap.Ctap2Result
 import app.keyholm.ctap.Ctap2Status
 import app.keyholm.ctap.CtapNotice
 import app.keyholm.ctap.KEYHOLM_AAGUID
@@ -43,6 +42,7 @@ import app.keyholm.ui.createpasskey.identityChoice
 import app.keyholm.ui.createpasskey.registrationPromptContent
 import app.keyholm.ui.pxp.CtapUi
 import app.keyholm.util.logger
+import arrow.core.Either
 import com.google.protobuf.ByteString
 import com.upokecenter.cbor.CBORObject
 import kotlinx.coroutines.CoroutineDispatcher
@@ -89,10 +89,10 @@ internal class MakeCredentialHandler(
     private val prf = PrfEvaluator(ui.prompts, AssertionKeyMaterial(passkeyRepo, dispatcher), settings.preferRpName, dispatcher)
 
     suspend fun handle(body: ByteArray): Ctap2Response =
-        when (val parsed = parseMakeCredential(body)) {
-            is Ctap2Result.Rejected -> Ctap2Response(parsed.status)
-            is Ctap2Result.Ok -> handle(parsed.value)
-        }
+        parseMakeCredential(body).fold(
+            ifLeft = { Ctap2Response(it) },
+            ifRight = { handle(it) },
+        )
 
     private suspend fun handle(request: MakeCredentialRequest): Ctap2Response {
         val authenticators =
@@ -128,10 +128,10 @@ internal class MakeCredentialHandler(
             chooseCreationOptions.chooseIfNeeded(options)
                 ?: return Ctap2Response(Ctap2Status.OPERATION_DENIED)
         if (stored.anyExcluded(request.info.rp.id, request.excludeIds)) return confirmExcluded(request, choice, authenticators)
-        return when (val created = create(request, options, choice, authenticators)) {
-            is Ctap2Result.Rejected -> Ctap2Response(created.status)
-            is Ctap2Result.Ok -> authorizeOrDiscard(request, created.value)
-        }
+        return create(request, options, choice, authenticators).fold(
+            ifLeft = { Ctap2Response(it) },
+            ifRight = { authorizeOrDiscard(request, it) },
+        )
     }
 
     private suspend fun confirmExcluded(
@@ -151,17 +151,17 @@ internal class MakeCredentialHandler(
         request: MakeCredentialRequest,
         pending: PendingCredential,
     ): Ctap2Response {
-        var saved: Ctap2Result<SavedCredential>? = null
+        var saved: Either<Ctap2Status, SavedCredential>? = null
         try {
             saved = authorize(request, pending)
         } finally {
-            if (saved !is Ctap2Result.Ok) {
+            if (saved !is Either.Right) {
                 withContext(NonCancellable) { keys.discard(pending.credentialId) }
             }
         }
         return when (saved) {
-            is Ctap2Result.Rejected -> Ctap2Response(saved.status)
-            is Ctap2Result.Ok -> respond(request, pending, saved.value)
+            is Either.Left -> Ctap2Response(saved.value)
+            is Either.Right -> respond(request, pending, saved.value)
         }
     }
 
@@ -170,7 +170,7 @@ internal class MakeCredentialHandler(
         options: CreationOptionsPrompt,
         choice: CreationChoice,
         authenticators: AuthenticatorPolicy,
-    ): Ctap2Result<PendingCredential> {
+    ): Either<Ctap2Status, PendingCredential> {
         val credentialId = CredentialId.of(ByteArray(CREDENTIAL_ID_BYTES).also(SecureRandom()::nextBytes))
         val created =
             keys.create(
@@ -186,7 +186,7 @@ internal class MakeCredentialHandler(
             )
         return when (created) {
             is CredentialKeyCreation.Created -> {
-                Ctap2Result.Ok(pendingCredential(request, credentialId, choice, created.keys, authenticators))
+                Either.Right(pendingCredential(request, credentialId, choice, created.keys, authenticators))
             }
 
             CredentialKeyCreation.DevicePropertiesUnavailable -> {
@@ -204,13 +204,13 @@ internal class MakeCredentialHandler(
                     )
                 val retryChoice =
                     chooseCreationOptions.chooseIfNeeded(retry)
-                        ?: return Ctap2Result.Rejected(Ctap2Status.OPERATION_DENIED)
+                        ?: return Either.Left(Ctap2Status.OPERATION_DENIED)
                 create(request, retry, retryChoice, authenticators)
             }
 
             is CredentialKeyCreation.Failed -> {
                 ui.report(CtapNotice.Creating(created.failure))
-                Ctap2Result.Rejected(Ctap2Status.OTHER)
+                Either.Left(Ctap2Status.OTHER)
             }
         }
     }
@@ -218,7 +218,7 @@ internal class MakeCredentialHandler(
     private suspend fun authorize(
         request: MakeCredentialRequest,
         pending: PendingCredential,
-    ): Ctap2Result<SavedCredential> {
+    ): Either<Ctap2Status, SavedCredential> {
         val result =
             ui.prompts.authenticate(
                 title = "Create passkey",
@@ -236,7 +236,7 @@ internal class MakeCredentialHandler(
         val signature = (result as? PromptResult.Success)?.crypto?.signature
         return if (signature == null) {
             log.w { "the credential was not authorised" }
-            Ctap2Result.Rejected(Ctap2Status.OPERATION_DENIED)
+            Either.Left(Ctap2Status.OPERATION_DENIED)
         } else {
             save(request, pending, signature)
         }
@@ -246,7 +246,7 @@ internal class MakeCredentialHandler(
         request: MakeCredentialRequest,
         pending: PendingCredential,
         signature: Signature,
-    ): Ctap2Result<SavedCredential> {
+    ): Either<Ctap2Status, SavedCredential> {
         val attestation =
             runCatching {
                 withContext(dispatcher) {
@@ -255,15 +255,15 @@ internal class MakeCredentialHandler(
                 }
             }.getOrElse {
                 log.e(it) { "signing failed" }
-                return Ctap2Result.Rejected(Ctap2Status.OTHER)
+                return Either.Left(Ctap2Status.OTHER)
             }
         val record = record(request, pending)
         return passkeyRepo.put(record).fold(
-            onSuccess = { Ctap2Result.Ok(SavedCredential(record, attestation)) },
+            onSuccess = { Either.Right(SavedCredential(record, attestation)) },
             onFailure = {
                 log.e(it) { "saving the passkey failed" }
                 ui.report(CtapNotice.Write)
-                Ctap2Result.Rejected(Ctap2Status.OTHER)
+                Either.Left(Ctap2Status.OTHER)
             },
         )
     }

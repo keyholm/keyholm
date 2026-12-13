@@ -2,12 +2,12 @@ package app.keyholm.ui.common
 
 import androidx.biometric.AuthenticationRequest
 import androidx.biometric.BiometricPrompt
-import app.keyholm.authenticator.KeyAccess
 import app.keyholm.ctap.PrfResults
 import app.keyholm.ctap.PrfSalts
 import app.keyholm.ctap.RelyingParty
 import app.keyholm.ctap.RpId
 import app.keyholm.keystore.AuthenticatorPolicy
+import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -51,12 +51,12 @@ class PrfPromptTest {
         runBlocking {
             val outcome =
                 PrfPrompt(authenticator, Dispatchers.Unconfined).evaluate(
-                    macFor = { KeyAccess.Success(mac().also { provided += it }) },
-                    authenticatorsFor = { KeyAccess.Success(AuthenticatorPolicy.Biometric) },
+                    macFor = { Either.Right(mac().also { provided += it }) },
+                    authenticatorsFor = { Either.Right(AuthenticatorPolicy.Biometric) },
                     salts = salts,
                     content = { content },
                 )
-            (outcome as KeyAccess.Success).value
+            (outcome as Either.Right).value
         }
 
     @Test

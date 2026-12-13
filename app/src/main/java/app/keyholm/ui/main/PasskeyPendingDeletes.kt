@@ -2,7 +2,6 @@ package app.keyholm.ui.main
 
 import androidx.biometric.BiometricPrompt
 import app.keyholm.authenticator.AssertionKeyMaterial
-import app.keyholm.authenticator.KeyAccess
 import app.keyholm.authenticator.KeyFailure
 import app.keyholm.ctap.CredentialId
 import app.keyholm.keystore.PasskeyKeyManager
@@ -10,6 +9,7 @@ import app.keyholm.store.PasskeyRecord
 import app.keyholm.store.PasskeyRepository
 import app.keyholm.store.RecordLifecycle
 import app.keyholm.ui.common.ErrorMessages
+import arrow.core.getOrElse
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 
@@ -37,23 +37,13 @@ class PasskeyPendingDeletes(
 
     override suspend fun planDelete(record: PasskeyRecord): DeletePlan {
         val allowedAuthenticators =
-            when (val read = keys.authenticatorsFor(record)) {
-                is KeyAccess.Success -> {
-                    read.value
-                }
-
-                is KeyAccess.Failure -> {
-                    return when (read.failure) {
-                        KeyFailure.KeyMissing -> DeletePlan.Orphaned
-                        else -> DeletePlan.Failed(ErrorMessages.DELETE_KEY_UNAVAILABLE)
-                    }
+            keys.authenticatorsFor(record).getOrElse { failure ->
+                return when (failure) {
+                    KeyFailure.KeyMissing -> DeletePlan.Orphaned
+                    else -> DeletePlan.Failed(ErrorMessages.DELETE_KEY_UNAVAILABLE)
                 }
             }
-        val cryptoObject =
-            when (val signature = keys.signatureFor(record)) {
-                is KeyAccess.Success -> BiometricPrompt.CryptoObject(signature.value)
-                is KeyAccess.Failure -> null
-            }
+        val cryptoObject = keys.signatureFor(record).getOrNull()?.let { BiometricPrompt.CryptoObject(it) }
         return DeletePlan.Confirm(cryptoObject, allowedAuthenticators)
     }
 

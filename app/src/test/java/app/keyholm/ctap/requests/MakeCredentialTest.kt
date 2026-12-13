@@ -3,12 +3,12 @@ package app.keyholm.ctap.requests
 import app.keyholm.ctap.CANONICAL_CBOR
 import app.keyholm.ctap.CredentialId
 import app.keyholm.ctap.Ctap2Response
-import app.keyholm.ctap.Ctap2Result
 import app.keyholm.ctap.Ctap2Status
 import app.keyholm.ctap.RpId
 import app.keyholm.ctap.UserHandle
 import app.keyholm.ctap.WebAuthnAlgorithm
 import app.keyholm.provider.AttestationOffer
+import arrow.core.getOrElse
 import com.google.common.truth.Truth.assertThat
 import com.upokecenter.cbor.CBORObject
 import org.junit.Test
@@ -36,16 +36,10 @@ private fun request(build: CBORObject.() -> Unit = {}): ByteArray =
         }.EncodeToBytes(CANONICAL_CBOR)
 
 private fun parsed(bytes: ByteArray): MakeCredentialRequest =
-    when (val result = parseMakeCredential(bytes)) {
-        is Ctap2Result.Ok -> result.value
-        is Ctap2Result.Rejected -> error("expected a parsed request, got ${result.status}")
-    }
+    parseMakeCredential(bytes).getOrElse { error("expected a parsed request, got $it") }
 
 private fun rejection(bytes: ByteArray): Ctap2Status =
-    when (val result = parseMakeCredential(bytes)) {
-        is Ctap2Result.Rejected -> result.status
-        is Ctap2Result.Ok -> error("expected a rejection, got a parsed request")
-    }
+    parseMakeCredential(bytes).leftOrNull() ?: error("expected a rejection, got a parsed request")
 
 @RunWith(RobolectricTestRunner::class)
 class MakeCredentialTest {

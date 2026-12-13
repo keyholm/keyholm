@@ -18,7 +18,6 @@ import androidx.credentials.provider.ProviderGetCredentialRequest
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import app.keyholm.Application
-import app.keyholm.authenticator.KeyAccess
 import app.keyholm.ctap.AuthenticatorData
 import app.keyholm.ctap.PrfResults
 import app.keyholm.keystore.AuthenticatorPolicy
@@ -33,7 +32,6 @@ import app.keyholm.store.readStore
 import app.keyholm.ui.common.CANCELLATION_ERRORS
 import app.keyholm.ui.common.CryptoPrompt
 import app.keyholm.ui.common.ErrorMessages
-import app.keyholm.ui.common.Outcome
 import app.keyholm.ui.common.PasswordSheet
 import app.keyholm.ui.common.PrfPrompt
 import app.keyholm.ui.common.PromptResult
@@ -51,6 +49,7 @@ import app.keyholm.webauthn.PackageName
 import app.keyholm.webauthn.PrfExtension
 import app.keyholm.webauthn.SigningInput
 import app.keyholm.webauthn.TrustPolicy
+import arrow.core.Either
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -292,26 +291,26 @@ class Activity internal constructor(
                 try {
                     withContext(dispatcher) {
                         sig.update(signIn.toSign.bytes)
-                        Outcome.Success(DerSignature(sig.sign()))
+                        Either.Right(DerSignature(sig.sign()))
                     }
                 } catch (e: GeneralSecurityException) {
                     log.e(e) { "signing failed" }
-                    Outcome.Failure(ErrorMessages.SIGN_FAILED_GET)
+                    Either.Left(SignInFailure(ErrorMessages.SIGN_FAILED_GET))
                 }
         ) {
-            is Outcome.Failure -> {
-                failGetCredential(GetCredentialUnknownException(), derSignature.toastMessage)
+            is Either.Left -> {
+                failGetCredential(GetCredentialUnknownException(), derSignature.value.toastMessage)
             }
 
-            is Outcome.Success -> {
+            is Either.Right -> {
                 val updatedRecord =
                     signIn.record.copy(
                         signCount = signIn.newSignCount,
                         lastUsedAt = Instant.now(),
                     )
                 when (val updated = keyMaterial.updateRecord(updatedRecord)) {
-                    is Outcome.Failure -> failGetCredential(GetCredentialUnknownException(), updated.toastMessage)
-                    is Outcome.Success -> finishSignInWithSignature(signIn.copy(record = updatedRecord), derSignature.value)
+                    is Either.Left -> failGetCredential(GetCredentialUnknownException(), updated.value.toastMessage)
+                    is Either.Right -> finishSignInWithSignature(signIn.copy(record = updatedRecord), derSignature.value)
                 }
             }
         }
@@ -332,13 +331,13 @@ class Activity internal constructor(
                 signIn.record
             } else {
                 when (val setUp = keyMaterial.setUpPrf(signIn.record)) {
-                    is Outcome.Failure -> {
-                        setUp.toastMessage?.let { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }
+                    is Either.Left -> {
+                        setUp.value.toastMessage?.let { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }
                         respond(signIn, derSignature, prfResults = null)
                         return
                     }
 
-                    is Outcome.Success -> {
+                    is Either.Right -> {
                         setUp.value
                     }
                 }
@@ -360,11 +359,11 @@ class Activity internal constructor(
                         ),
                 )
         ) {
-            is KeyAccess.Failure -> {
-                failGetCredential(GetCredentialUnknownException(), r.failure.message(ErrorMessages.SECURITY_ERROR_GET))
+            is Either.Left -> {
+                failGetCredential(GetCredentialUnknownException(), r.value.message(ErrorMessages.SECURITY_ERROR_GET))
             }
 
-            is KeyAccess.Success -> {
+            is Either.Right -> {
                 respond(signIn, derSignature, r.value)
             }
         }

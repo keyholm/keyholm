@@ -22,13 +22,3 @@ sealed interface KeyFailure {
         val cause: ProviderException,
     ) : KeyFailure
 }
-
-sealed interface KeyAccess<out T> {
-    data class Success<T>(
-        val value: T,
-    ) : KeyAccess<T>
-
-    data class Failure(
-        val failure: KeyFailure,
-    ) : KeyAccess<Nothing>
-}

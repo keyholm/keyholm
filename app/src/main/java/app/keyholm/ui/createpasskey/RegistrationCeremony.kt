@@ -15,7 +15,6 @@ import androidx.credentials.exceptions.domerrors.InvalidStateError
 import androidx.credentials.exceptions.publickeycredential.CreatePublicKeyCredentialDomException
 import androidx.credentials.provider.PendingIntentHandler
 import androidx.fragment.app.FragmentActivity
-import app.keyholm.authenticator.KeyAccess
 import app.keyholm.ctap.AuthenticatorData
 import app.keyholm.ctap.CredentialId
 import app.keyholm.keystore.KeySecurityLevel
@@ -44,6 +43,8 @@ import app.keyholm.webauthn.RegistrationPrf
 import app.keyholm.webauthn.SigningInput
 import app.keyholm.webauthn.SpkiPublicKey
 import app.keyholm.webauthn.WebAuthn
+import arrow.core.Either
+import arrow.core.getOrElse
 import com.google.protobuf.ByteString
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
@@ -54,42 +55,30 @@ import java.time.Instant
 
 private const val CREDENTIAL_ID_BYTES = 32
 
-private fun Registration.Failed.toException(): CreateCredentialException =
+private fun RegistrationFailure.toException(): CreateCredentialException =
     when (this) {
-        is Registration.Internal -> {
+        is RegistrationFailure.Internal -> {
             CreateCredentialUnknownException()
         }
 
-        is Registration.MalformedRequest -> {
+        is RegistrationFailure.MalformedRequest -> {
             CreatePublicKeyCredentialDomException(domError, detail)
         }
 
-        is Registration.AlreadyRegistered -> {
+        is RegistrationFailure.AlreadyRegistered -> {
             CreatePublicKeyCredentialDomException(InvalidStateError(), "a passkey for this account already exists")
         }
 
-        is Registration.NoCreateOption -> {
+        is RegistrationFailure.NoCreateOption -> {
             CreateCredentialNoCreateOptionException()
         }
 
-        is Registration.Interrupted -> {
+        is RegistrationFailure.Interrupted -> {
             CreateCredentialInterruptedException()
         }
 
-        is Registration.Canceled -> {
+        is RegistrationFailure.Canceled -> {
             CreateCredentialCancellationException()
-        }
-    }
-
-private inline fun <T> Registration<T>.orFail(onFailed: (Registration.Failed) -> Unit): T? =
-    when (this) {
-        is Registration.Ready -> {
-            value
-        }
-
-        is Registration.Failed -> {
-            onFailed(this)
-            null
         }
     }
 
@@ -162,9 +151,10 @@ internal class RegistrationCeremony(
     suspend fun run() {
         val offer = activity.intent.creationOffer(activity.applicationContext, dispatcher)
         val registration =
-            requestResolver
-                .prepareRegistration(offer)
-                .orFail { activity.failCreateCredential(it.toException(), it.toastMessage) } ?: return
+            requestResolver.prepareRegistration(offer).getOrElse {
+                activity.failCreateCredential(it.toException(), it.toastMessage)
+                return
+            }
 
         val cd =
             WebAuthn.clientData(
@@ -189,7 +179,11 @@ internal class RegistrationCeremony(
             } finally {
                 working.value = false
             }
-        val created = generated.orFail { activity.failCreateCredential(it.toException(), it.toastMessage) } ?: return
+        val created =
+            generated.getOrElse {
+                activity.failCreateCredential(it.toException(), it.toastMessage)
+                return
+            }
         val material =
             when (created) {
                 is KeyCreation.Created -> created.material
@@ -311,16 +305,13 @@ internal class RegistrationCeremony(
                 AttestationObjects.attestationObjectNone(pending.authData)
             }
 
-        return when (val persisted = keyMaterial.persist(record)) {
-            is Registration.Failed -> {
-                activity.failCreateCredential(persisted.toException(), persisted.toastMessage)
+        return keyMaterial.persist(record).fold(
+            ifLeft = {
+                activity.failCreateCredential(it.toException(), it.toastMessage)
                 null
-            }
-
-            is Registration.Ready -> {
-                attestationObject
-            }
-        }
+            },
+            ifRight = { attestationObject },
+        )
     }
 
     private suspend fun evaluatePrfAndRespond(
@@ -355,12 +346,12 @@ internal class RegistrationCeremony(
                             ),
                     )
             ) {
-                is KeyAccess.Failure -> {
+                is Either.Left -> {
                     Toast.makeText(activity, ErrorMessages.PRF_UNAVAILABLE_AFTER_CREATE, Toast.LENGTH_LONG).show()
                     null
                 }
 
-                is KeyAccess.Success -> {
+                is Either.Right -> {
                     r.value
                 }
             }

@@ -3,7 +3,6 @@ package app.keyholm.ctap.requests
 import app.keyholm.ctap.ClientDataHash
 import app.keyholm.ctap.CredentialId
 import app.keyholm.ctap.CredentialUser
-import app.keyholm.ctap.Ctap2Result
 import app.keyholm.ctap.Ctap2Status
 import app.keyholm.ctap.PUBLIC_KEY_TYPE
 import app.keyholm.ctap.PrfSalts
@@ -13,11 +12,12 @@ import app.keyholm.ctap.UserHandle
 import app.keyholm.ctap.WebAuthnAlgorithm
 import app.keyholm.ctap.byteStringOrNull
 import app.keyholm.ctap.textOrNull
-import app.keyholm.ctap.then
 import app.keyholm.provider.AttestationOffer
 import app.keyholm.store.HybridInitiation
 import app.keyholm.store.Requester
 import app.keyholm.ui.createpasskey.RegistrantInfo
+import arrow.core.Either
+import arrow.core.flatMap
 import com.upokecenter.cbor.CBORObject
 import com.upokecenter.cbor.CBORType
 
@@ -43,15 +43,15 @@ internal data class MakeCredentialRequest(
     val prfEval: PrfSalts?,
 )
 
-internal fun parseMakeCredential(body: ByteArray): Ctap2Result<MakeCredentialRequest> {
+internal fun parseMakeCredential(body: ByteArray): Either<Ctap2Status, MakeCredentialRequest> {
     val map = runCatching { CBORObject.DecodeFromBytes(body) }.getOrNull()
-    if (map == null || map.type != CBORType.Map) return Ctap2Result.Rejected(Ctap2Status.INVALID_CBOR)
+    if (map == null || map.type != CBORType.Map) return Either.Left(Ctap2Status.INVALID_CBOR)
     return fromMap(map)
 }
 
-private fun fromMap(map: CBORObject): Ctap2Result<MakeCredentialRequest> {
-    val rawRp = map.GetOrDefault(MC_RP, null) ?: return Ctap2Result.Rejected(Ctap2Status.MISSING_PARAMETER)
-    val rpId = rawRp.textOrNull("id") ?: return Ctap2Result.Rejected(Ctap2Status.MISSING_PARAMETER)
+private fun fromMap(map: CBORObject): Either<Ctap2Status, MakeCredentialRequest> {
+    val rawRp = map.GetOrDefault(MC_RP, null) ?: return Either.Left(Ctap2Status.MISSING_PARAMETER)
+    val rpId = rawRp.textOrNull("id") ?: return Either.Left(Ctap2Status.MISSING_PARAMETER)
     val rp = RelyingParty(RpId(rpId), rawRp.textOrNull("name").orEmpty())
     val user = map.GetOrDefault(MC_USER, null)
     val clientDataHash = map.byteStringOrNull(MC_CLIENT_DATA_HASH)
@@ -59,17 +59,17 @@ private fun fromMap(map: CBORObject): Ctap2Result<MakeCredentialRequest> {
     val params = map.GetOrDefault(MC_PUB_KEY_CRED_PARAMS, null)
 
     if (clientDataHash == null || userHandle == null || params == null) {
-        return Ctap2Result.Rejected(Ctap2Status.MISSING_PARAMETER)
+        return Either.Left(Ctap2Status.MISSING_PARAMETER)
     }
     return checkPinUvAuth(map.GetOrDefault(MC_PIN_UV_AUTH_PARAM, null), map.GetOrDefault(MC_PIN_UV_AUTH_PROTOCOL, null))
-        .then { algorithms(params) }
-        .then { algorithms -> parseCreationPrf(map.GetOrDefault(MC_EXTENSIONS, null)).then { prf -> Ctap2Result.Ok(algorithms to prf) } }
-        .then { (algorithms, prf) ->
-            optionFlags(map.GetOrDefault(MC_OPTIONS, null)).then { options ->
+        .flatMap { algorithms(params) }
+        .flatMap { algorithms -> parseCreationPrf(map.GetOrDefault(MC_EXTENSIONS, null)).map { prf -> algorithms to prf } }
+        .flatMap { (algorithms, prf) ->
+            optionFlags(map.GetOrDefault(MC_OPTIONS, null)).flatMap { options ->
                 if (options.up == false) {
-                    Ctap2Result.Rejected(Ctap2Status.INVALID_OPTION)
+                    Either.Left(Ctap2Status.INVALID_OPTION)
                 } else {
-                    Ctap2Result.Ok(
+                    Either.Right(
                         MakeCredentialRequest(
                             clientDataHash = ClientDataHash(clientDataHash),
                             info =
@@ -102,20 +102,20 @@ private fun fromMap(map: CBORObject): Ctap2Result<MakeCredentialRequest> {
         }
 }
 
-private fun algorithms(params: CBORObject): Ctap2Result<List<WebAuthnAlgorithm>> {
-    if (params.type != CBORType.Array) return Ctap2Result.Rejected(Ctap2Status.CBOR_UNEXPECTED_TYPE)
+private fun algorithms(params: CBORObject): Either<Ctap2Status, List<WebAuthnAlgorithm>> {
+    if (params.type != CBORType.Array) return Either.Left(Ctap2Status.CBOR_UNEXPECTED_TYPE)
     val entries = params.values
     return when {
         entries.any { it.type != CBORType.Map || !it.ContainsKey("type") || !it.ContainsKey("alg") } -> {
-            Ctap2Result.Rejected(Ctap2Status.INVALID_CBOR)
+            Either.Left(Ctap2Status.INVALID_CBOR)
         }
 
         entries.any { it["type"].type != CBORType.TextString || it["alg"].type != CBORType.Integer } -> {
-            Ctap2Result.Rejected(Ctap2Status.CBOR_UNEXPECTED_TYPE)
+            Either.Left(Ctap2Status.CBOR_UNEXPECTED_TYPE)
         }
 
         else -> {
-            Ctap2Result.Ok(
+            Either.Right(
                 entries
                     .filter { it["type"].AsString() == PUBLIC_KEY_TYPE && it["alg"].CanValueFitInInt32() }
                     .mapNotNull { WebAuthnAlgorithm.fromCoseAlg(it["alg"].AsInt32Value()) },

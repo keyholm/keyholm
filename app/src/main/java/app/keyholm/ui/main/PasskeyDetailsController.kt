@@ -3,7 +3,6 @@ package app.keyholm.ui.main
 import android.content.Context
 import android.content.Intent
 import app.keyholm.authenticator.AssertionKeyMaterial
-import app.keyholm.authenticator.KeyAccess
 import app.keyholm.ctap.CredentialId
 import app.keyholm.keystore.AuthenticatorPolicy
 import app.keyholm.keystore.PasskeyKeyManager
@@ -76,10 +75,10 @@ class PasskeyDetailsController(
         }
         scope.launch {
             val authenticators =
-                when (val mainKey = keys.authenticatorsFor(record)) {
-                    is KeyAccess.Failure -> Loadable.Failed
-                    is KeyAccess.Success -> authenticatorsFor(record, mainKey.value)
-                }
+                keys.authenticatorsFor(record).fold(
+                    ifLeft = { Loadable.Failed },
+                    ifRight = { authenticatorsFor(record, it) },
+                )
             updateOpen(record.credentialId) { it.copy(authenticators = authenticators) }
         }
     }
@@ -89,10 +88,10 @@ class PasskeyDetailsController(
         mainKey: AuthenticatorPolicy,
     ): Loadable<KeyAuthenticators> {
         if (!record.hasPrf) return Loadable.Loaded(KeyAuthenticators.SigningOnly(mainKey))
-        return when (val prfKey = keys.hmacAuthenticatorsFor(record)) {
-            is KeyAccess.Failure -> Loadable.Failed
-            is KeyAccess.Success -> Loadable.Loaded(KeyAuthenticators.WithPrf(mainKey, prfKey.value))
-        }
+        return keys.hmacAuthenticatorsFor(record).fold(
+            ifLeft = { Loadable.Failed },
+            ifRight = { Loadable.Loaded(KeyAuthenticators.WithPrf(mainKey, it)) },
+        )
     }
 
     private fun updateOpen(

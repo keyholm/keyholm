@@ -14,7 +14,6 @@ import app.keyholm.store.PasskeyRecord
 import app.keyholm.store.PasskeyRepository
 import app.keyholm.store.readStore
 import app.keyholm.ui.common.ErrorMessages
-import app.keyholm.ui.common.Outcome
 import app.keyholm.util.logger
 import app.keyholm.webauthn.Caller
 import app.keyholm.webauthn.ClientDataType
@@ -27,6 +26,8 @@ import app.keyholm.webauthn.TrustPolicy
 import app.keyholm.webauthn.WebAuthn
 import app.keyholm.webauthn.parseRequestOptionsOrLog
 import app.keyholm.webauthn.resolveTrustDecision
+import arrow.core.Either
+import arrow.core.getOrElse
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.first
 import java.security.Signature
@@ -119,8 +120,8 @@ internal class SignInRequestResolver(
                     prfInputs,
                 )
         ) {
-            is Outcome.Success -> SignInResult.Ready(ctx.value)
-            is Outcome.Failure -> SignInResult.Internal(ctx.toastMessage)
+            is Either.Right -> SignInResult.Ready(ctx.value)
+            is Either.Left -> SignInResult.Internal(ctx.value.toastMessage)
         }
     }
 
@@ -158,42 +159,25 @@ internal class SignInRequestResolver(
         clientData: WebAuthn.ClientData,
         existingSignature: Signature?,
         prfInputs: PrfExtension.Inputs?,
-    ): Outcome<SignInContext> {
+    ): Either<SignInFailure, SignInContext> {
         val newSignCount = record.signCount + 1
         val authData = AuthenticatorData.forAssertion(record.rp.id, newSignCount)
         val toSign = SigningInput(authData.bytes + clientData.hash.bytes)
 
-        val signatureOutcome = existingSignature?.let { Outcome.Success(it) } ?: keyMaterial.signFor(record)
-        return when (val signature = signatureOutcome) {
-            is Outcome.Failure -> {
-                signature
-            }
-
-            is Outcome.Success -> {
-                when (
-                    val authenticators = keyMaterial.authenticatorsFor(record)
-                ) {
-                    is Outcome.Failure -> {
-                        authenticators
-                    }
-
-                    is Outcome.Success -> {
-                        Outcome.Success(
-                            SignInContext(
-                                record = record,
-                                callingPackage = callingPackage,
-                                newSignCount = newSignCount,
-                                clientDataJSON = clientData.json,
-                                authData = authData,
-                                toSign = toSign,
-                                signature = signature.value,
-                                allowedAuthenticators = authenticators.value,
-                                prfInputs = prfInputs,
-                            ),
-                        )
-                    }
-                }
-            }
-        }
+        val signature = existingSignature ?: keyMaterial.signFor(record).getOrElse { return Either.Left(it) }
+        val authenticators = keyMaterial.authenticatorsFor(record).getOrElse { return Either.Left(it) }
+        return Either.Right(
+            SignInContext(
+                record = record,
+                callingPackage = callingPackage,
+                newSignCount = newSignCount,
+                clientDataJSON = clientData.json,
+                authData = authData,
+                toSign = toSign,
+                signature = signature,
+                allowedAuthenticators = authenticators,
+                prfInputs = prfInputs,
+            ),
+        )
     }
 }

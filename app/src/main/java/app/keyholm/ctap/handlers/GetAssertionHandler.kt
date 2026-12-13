@@ -3,11 +3,9 @@ package app.keyholm.ctap.handlers
 import android.content.Context
 import androidx.biometric.BiometricPrompt
 import app.keyholm.authenticator.AssertionKeyMaterial
-import app.keyholm.authenticator.KeyAccess
 import app.keyholm.ctap.AuthenticatorData
 import app.keyholm.ctap.CredentialId
 import app.keyholm.ctap.Ctap2Response
-import app.keyholm.ctap.Ctap2Result
 import app.keyholm.ctap.Ctap2Status
 import app.keyholm.ctap.CtapNotice
 import app.keyholm.ctap.PUBLIC_KEY_TYPE
@@ -26,6 +24,7 @@ import app.keyholm.ui.pxp.AccountChoicePrompt
 import app.keyholm.ui.pxp.AccountChooser
 import app.keyholm.ui.pxp.CtapUi
 import app.keyholm.util.logger
+import arrow.core.getOrElse
 import com.upokecenter.cbor.CBORObject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.first
@@ -53,10 +52,10 @@ internal class GetAssertionHandler(
     private val storeUnlock = StoreUnlock(context, settings, ui)
 
     suspend fun handle(body: ByteArray): Ctap2Response =
-        when (val parsed = parseGetAssertion(body)) {
-            is Ctap2Result.Rejected -> Ctap2Response(parsed.status)
-            is Ctap2Result.Ok -> respond(parsed.value)
-        }
+        parseGetAssertion(body).fold(
+            ifLeft = { Ctap2Response(it) },
+            ifRight = { respond(it) },
+        )
 
     private suspend fun respond(request: GetAssertionRequest): Ctap2Response {
         if (!storeUnlock.open()) return Ctap2Response(Ctap2Status.OPERATION_DENIED)
@@ -101,26 +100,14 @@ internal class GetAssertionHandler(
         userSelected: Boolean,
     ): Ctap2Response {
         val signature =
-            when (val r = keys.signatureFor(record)) {
-                is KeyAccess.Failure -> {
-                    ui.report(CtapNotice.Signing(r.failure))
-                    return Ctap2Response(Ctap2Status.OTHER)
-                }
-
-                is KeyAccess.Success -> {
-                    r.value
-                }
+            keys.signatureFor(record).getOrElse {
+                ui.report(CtapNotice.Signing(it))
+                return Ctap2Response(Ctap2Status.OTHER)
             }
         val authenticators =
-            when (val r = keys.authenticatorsFor(record)) {
-                is KeyAccess.Failure -> {
-                    ui.report(CtapNotice.Signing(r.failure))
-                    return Ctap2Response(Ctap2Status.OTHER)
-                }
-
-                is KeyAccess.Success -> {
-                    r.value
-                }
+            keys.authenticatorsFor(record).getOrElse {
+                ui.report(CtapNotice.Signing(it))
+                return Ctap2Response(Ctap2Status.OTHER)
             }
         val authData = AuthenticatorData.forAssertion(request.rpId, record.signCount + 1)
 
@@ -175,11 +162,7 @@ internal class GetAssertionHandler(
             }?.let { prfOutput(enabled = false, results = it) }
 
     private suspend fun setUpPrf(record: PasskeyRecord): PasskeyRecord? {
-        val securityLevel =
-            when (val generated = keys.generatePrfKey(record)) {
-                is KeyAccess.Failure -> return null
-                is KeyAccess.Success -> generated.value
-            }
+        val securityLevel = keys.generatePrfKey(record).getOrElse { return null }
         val updated = record.copy(keystore = record.keystore.copy(prfSecurityLevel = securityLevel))
         if (!writeStore { passkeyRepo.update(updated) }) {
             ui.report(CtapNotice.Write)

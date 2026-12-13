@@ -2,13 +2,15 @@ package app.keyholm.ui.common
 
 import androidx.biometric.AuthenticationRequest
 import androidx.biometric.BiometricPrompt
-import app.keyholm.authenticator.KeyAccess
+import app.keyholm.authenticator.KeyFailure
 import app.keyholm.ctap.CredentialUser
 import app.keyholm.ctap.PrfOutput
 import app.keyholm.ctap.PrfResults
 import app.keyholm.ctap.PrfSalts
 import app.keyholm.ctap.RelyingParty
 import app.keyholm.keystore.AuthenticatorPolicy
+import arrow.core.Either
+import arrow.core.getOrElse
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import javax.crypto.Mac
@@ -40,33 +42,21 @@ internal class PrfPrompt(
     private val dispatcher: CoroutineDispatcher,
 ) {
     suspend fun evaluate(
-        macFor: suspend () -> KeyAccess<Mac>,
-        authenticatorsFor: suspend () -> KeyAccess<AuthenticatorPolicy>,
+        macFor: suspend () -> Either<KeyFailure, Mac>,
+        authenticatorsFor: suspend () -> Either<KeyFailure, AuthenticatorPolicy>,
         salts: PrfSalts,
         content: (note: String?) -> AuthenticationRequest.BodyContent,
-    ): KeyAccess<PrfResults?> {
-        val mac =
-            when (val r = macFor()) {
-                is KeyAccess.Failure -> return r
-                is KeyAccess.Success -> r.value
-            }
-        val authenticators =
-            when (val r = authenticatorsFor()) {
-                is KeyAccess.Failure -> return r
-                is KeyAccess.Success -> r.value
-            }
+    ): Either<KeyFailure, PrfResults?> {
+        val mac = macFor().getOrElse { return Either.Left(it) }
+        val authenticators = authenticatorsFor().getOrElse { return Either.Left(it) }
         val secondSalt = salts.second
         val firstTitle = if (secondSalt == null) PRF_PROMPT_TITLE else "$PRF_PROMPT_TITLE (1 of 2)"
         val first =
             output(mac, salts.first, firstTitle, authenticators, content(secondSalt?.let { TWO_SALTS_NOTE }))
-                ?: return KeyAccess.Success(null)
-        if (secondSalt == null) return KeyAccess.Success(PrfResults(first, null))
-        val second =
-            when (val next = macFor()) {
-                is KeyAccess.Success -> output(next.value, secondSalt, "$PRF_PROMPT_TITLE (2 of 2)", authenticators, content(null))
-                is KeyAccess.Failure -> null
-            }
-        return KeyAccess.Success(second?.let { PrfResults(first, it) })
+                ?: return Either.Right(null)
+        if (secondSalt == null) return Either.Right(PrfResults(first, null))
+        val second = macFor().getOrNull()?.let { output(it, secondSalt, "$PRF_PROMPT_TITLE (2 of 2)", authenticators, content(null)) }
+        return Either.Right(second?.let { PrfResults(first, it) })
     }
 
     private suspend fun output(

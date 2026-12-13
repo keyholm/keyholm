@@ -10,7 +10,6 @@ import androidx.credentials.provider.CredentialEntry
 import androidx.credentials.provider.PublicKeyCredentialEntry
 import app.keyholm.R
 import app.keyholm.authenticator.AssertionKeyMaterial
-import app.keyholm.authenticator.KeyAccess
 import app.keyholm.ctap.CredentialId
 import app.keyholm.ctap.RpId
 import app.keyholm.keystore.AuthenticatorPolicy
@@ -18,6 +17,7 @@ import app.keyholm.store.PasskeyRecord
 import app.keyholm.util.logger
 import app.keyholm.webauthn.NativeAppTrust
 import app.keyholm.webauthn.RequestOptions
+import arrow.core.getOrElse
 import java.security.Signature
 
 internal class GetCredentialEntryBuilder(
@@ -94,16 +94,8 @@ internal class GetCredentialEntryBuilder(
     )
 
     private suspend fun singleTapSignature(record: PasskeyRecord): SingleTapSignature? {
-        val allowedAuthenticators =
-            when (val read = keys.authenticatorsFor(record)) {
-                is KeyAccess.Success -> read.value
-                is KeyAccess.Failure -> return null
-            }
-        val signature =
-            when (val read = keys.signatureFor(record)) {
-                is KeyAccess.Success -> read.value
-                is KeyAccess.Failure -> return null
-            }
+        val allowedAuthenticators = keys.authenticatorsFor(record).getOrElse { return null }
+        val signature = keys.signatureFor(record).getOrElse { return null }
         return SingleTapSignature(signature, allowedAuthenticators)
     }
 }
