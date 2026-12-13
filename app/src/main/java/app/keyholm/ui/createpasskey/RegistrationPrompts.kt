@@ -9,7 +9,7 @@ import app.keyholm.provider.CreationOffer
 import app.keyholm.provider.preferRpName
 import app.keyholm.ui.common.CryptoPrompt
 import arrow.core.Either
-import arrow.core.flatMap
+import arrow.core.raise.either
 
 internal typealias CreationOptionsChooser = suspend (prompt: CreationOptionsPrompt) -> CreationChoice?
 
@@ -49,10 +49,11 @@ internal class RegistrationPrompts(
         request: CreateRequest,
         offer: CreationOffer,
         info: RegistrantInfo,
-    ): Either<RegistrationFailure, RegistrationContext> {
-        val choice = resolveCreationChoice(request, offer) ?: return Either.Left(RegistrationFailure.Canceled())
-        // WebAuthn 6.3.2: the gesture authorizes disclosing that the credential exists.
-        return keyMaterial.resolveAuthenticators(offer.authenticators).flatMap { authenticators ->
+    ): Either<RegistrationFailure, RegistrationContext> =
+        either {
+            val choice = resolveCreationChoice(request, offer) ?: raise(RegistrationFailure.Canceled())
+            val authenticators = keyMaterial.resolveAuthenticators(offer.authenticators).bind()
+            // WebAuthn 6.3.2: the gesture authorizes disclosing that the credential exists.
             if (
                 cryptoPrompt.confirm(
                     title = "Create passkey",
@@ -67,12 +68,11 @@ internal class RegistrationPrompts(
                         ),
                 )
             ) {
-                Either.Left(RegistrationFailure.AlreadyRegistered)
+                raise(RegistrationFailure.AlreadyRegistered)
             } else {
-                Either.Left(RegistrationFailure.Canceled())
+                raise(RegistrationFailure.Canceled())
             }
         }
-    }
 
     suspend fun resolveCreationChoice(
         request: CreateRequest,

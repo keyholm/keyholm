@@ -27,7 +27,7 @@ import app.keyholm.webauthn.WebAuthn
 import app.keyholm.webauthn.parseRequestOptionsOrLog
 import app.keyholm.webauthn.resolveTrustDecision
 import arrow.core.Either
-import arrow.core.getOrElse
+import arrow.core.raise.either
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.first
 import java.security.Signature
@@ -159,14 +159,14 @@ internal class SignInRequestResolver(
         clientData: WebAuthn.ClientData,
         existingSignature: Signature?,
         prfInputs: PrfExtension.Inputs?,
-    ): Either<SignInFailure, SignInContext> {
-        val newSignCount = record.signCount + 1
-        val authData = AuthenticatorData.forAssertion(record.rp.id, newSignCount)
-        val toSign = SigningInput(authData.bytes + clientData.hash.bytes)
+    ): Either<SignInFailure, SignInContext> =
+        either {
+            val newSignCount = record.signCount + 1
+            val authData = AuthenticatorData.forAssertion(record.rp.id, newSignCount)
+            val toSign = SigningInput(authData.bytes + clientData.hash.bytes)
 
-        val signature = existingSignature ?: keyMaterial.signFor(record).getOrElse { return Either.Left(it) }
-        val authenticators = keyMaterial.authenticatorsFor(record).getOrElse { return Either.Left(it) }
-        return Either.Right(
+            val signature = existingSignature ?: keyMaterial.signFor(record).bind()
+            val authenticators = keyMaterial.authenticatorsFor(record).bind()
             SignInContext(
                 record = record,
                 callingPackage = callingPackage,
@@ -177,7 +177,6 @@ internal class SignInRequestResolver(
                 signature = signature,
                 allowedAuthenticators = authenticators,
                 prfInputs = prfInputs,
-            ),
-        )
-    }
+            )
+        }
 }

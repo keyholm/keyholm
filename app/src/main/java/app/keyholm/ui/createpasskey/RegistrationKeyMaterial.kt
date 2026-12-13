@@ -22,7 +22,7 @@ import app.keyholm.ui.common.resolveCreateAuthenticators
 import app.keyholm.util.logger
 import app.keyholm.webauthn.SigningInput
 import arrow.core.Either
-import arrow.core.getOrElse
+import arrow.core.raise.either
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 
@@ -50,29 +50,29 @@ internal class RegistrationKeyMaterial(
         clientDataHash: ClientDataHash,
         createAuthenticators: AuthenticatorPolicy,
         invalidateOnBiometricEnrollment: Boolean,
-    ): Either<RegistrationFailure, KeyCreation> {
-        val authenticators = resolveAuthenticators(createAuthenticators).getOrElse { return Either.Left(it) }
-        val request =
-            PasskeyKeyManager.CredentialKeyRequest(
-                credentialId = credentialId,
-                attestationChallenge = clientDataHash,
-                algorithm = registration.algorithm,
-                authenticators = authenticators,
-                invalidateOnBiometricEnrollment = invalidateOnBiometricEnrollment,
-                includeDeviceProperties = registration.includeDeviceProperties,
-            )
-        return when (val created = keys.create(request, registration.info.prfRequested)) {
-            is CredentialKeyCreation.Created -> {
-                val aaguid = if (registration.identifyAsKeyholm) KEYHOLM_AAGUID else ZERO_AAGUID
-                val authData =
-                    AuthenticatorData.forRegistration(
-                        registration.info.rp.id,
-                        credentialId,
-                        created.keys.generated.publicKey,
-                        aaguid,
-                        request.algorithm,
-                    )
-                Either.Right(
+    ): Either<RegistrationFailure, KeyCreation> =
+        either {
+            val authenticators = resolveAuthenticators(createAuthenticators).bind()
+            val request =
+                PasskeyKeyManager.CredentialKeyRequest(
+                    credentialId = credentialId,
+                    attestationChallenge = clientDataHash,
+                    algorithm = registration.algorithm,
+                    authenticators = authenticators,
+                    invalidateOnBiometricEnrollment = invalidateOnBiometricEnrollment,
+                    includeDeviceProperties = registration.includeDeviceProperties,
+                )
+            when (val created = keys.create(request, registration.info.prfRequested)) {
+                is CredentialKeyCreation.Created -> {
+                    val aaguid = if (registration.identifyAsKeyholm) KEYHOLM_AAGUID else ZERO_AAGUID
+                    val authData =
+                        AuthenticatorData.forRegistration(
+                            registration.info.rp.id,
+                            credentialId,
+                            created.keys.generated.publicKey,
+                            aaguid,
+                            request.algorithm,
+                        )
                     KeyCreation.Created(
                         KeyMaterial(
                             authenticators = request.authenticators,
@@ -82,19 +82,18 @@ internal class RegistrationKeyMaterial(
                             signature = created.keys.signature,
                             prfSecurityLevel = created.keys.prfSecurityLevel,
                         ),
-                    ),
-                )
-            }
+                    )
+                }
 
-            CredentialKeyCreation.DevicePropertiesUnavailable -> {
-                Either.Right(KeyCreation.DevicePropertiesUnavailable)
-            }
+                CredentialKeyCreation.DevicePropertiesUnavailable -> {
+                    KeyCreation.DevicePropertiesUnavailable
+                }
 
-            is CredentialKeyCreation.Failed -> {
-                Either.Left(RegistrationFailure.Internal(created.failure.message(ErrorMessages.SECURITY_ERROR_CREATE)))
+                is CredentialKeyCreation.Failed -> {
+                    raise(RegistrationFailure.Internal(created.failure.message(ErrorMessages.SECURITY_ERROR_CREATE)))
+                }
             }
         }
-    }
 
     suspend fun persist(record: PasskeyRecord): Either<RegistrationFailure, Unit> =
         passkeyRepo.put(record).fold(

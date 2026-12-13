@@ -17,7 +17,9 @@ import app.keyholm.store.HybridInitiation
 import app.keyholm.store.Requester
 import app.keyholm.ui.createpasskey.RegistrantInfo
 import arrow.core.Either
-import arrow.core.flatMap
+import arrow.core.raise.either
+import arrow.core.raise.ensure
+import arrow.core.raise.ensureNotNull
 import com.upokecenter.cbor.CBORObject
 import com.upokecenter.cbor.CBORType
 
@@ -49,80 +51,62 @@ internal fun parseMakeCredential(body: ByteArray): Either<Ctap2Status, MakeCrede
     return fromMap(map)
 }
 
-private fun fromMap(map: CBORObject): Either<Ctap2Status, MakeCredentialRequest> {
-    val rawRp = map.GetOrDefault(MC_RP, null) ?: return Either.Left(Ctap2Status.MISSING_PARAMETER)
-    val rpId = rawRp.textOrNull("id") ?: return Either.Left(Ctap2Status.MISSING_PARAMETER)
-    val rp = RelyingParty(RpId(rpId), rawRp.textOrNull("name").orEmpty())
-    val user = map.GetOrDefault(MC_USER, null)
-    val clientDataHash = map.byteStringOrNull(MC_CLIENT_DATA_HASH)
-    val userHandle = user?.byteStringOrNull("id")
-    val params = map.GetOrDefault(MC_PUB_KEY_CRED_PARAMS, null)
+private fun fromMap(map: CBORObject): Either<Ctap2Status, MakeCredentialRequest> =
+    either {
+        val rawRp = ensureNotNull(map.GetOrDefault(MC_RP, null)) { Ctap2Status.MISSING_PARAMETER }
+        val rpId = ensureNotNull(rawRp.textOrNull("id")) { Ctap2Status.MISSING_PARAMETER }
+        val rp = RelyingParty(RpId(rpId), rawRp.textOrNull("name").orEmpty())
+        val user = map.GetOrDefault(MC_USER, null)
+        val clientDataHash = map.byteStringOrNull(MC_CLIENT_DATA_HASH)
+        val userHandle = user?.byteStringOrNull("id")
+        val params = map.GetOrDefault(MC_PUB_KEY_CRED_PARAMS, null)
 
-    if (clientDataHash == null || userHandle == null || params == null) {
-        return Either.Left(Ctap2Status.MISSING_PARAMETER)
-    }
-    return checkPinUvAuth(map.GetOrDefault(MC_PIN_UV_AUTH_PARAM, null), map.GetOrDefault(MC_PIN_UV_AUTH_PROTOCOL, null))
-        .flatMap { algorithms(params) }
-        .flatMap { algorithms -> parseCreationPrf(map.GetOrDefault(MC_EXTENSIONS, null)).map { prf -> algorithms to prf } }
-        .flatMap { (algorithms, prf) ->
-            optionFlags(map.GetOrDefault(MC_OPTIONS, null)).flatMap { options ->
-                if (options.up == false) {
-                    Either.Left(Ctap2Status.INVALID_OPTION)
-                } else {
-                    Either.Right(
-                        MakeCredentialRequest(
-                            clientDataHash = ClientDataHash(clientDataHash),
-                            info =
-                                RegistrantInfo(
-                                    rp = rp,
-                                    user =
-                                        CredentialUser(
-                                            handle = UserHandle.of(userHandle),
-                                            name = user.textOrNull("name").orEmpty(),
-                                            displayName = user.textOrNull("displayName").orEmpty(),
-                                        ),
-                                    requester = Requester.Hybrid(HybridInitiation.QR_CODE),
-                                    credPropsRequested = false,
-                                    prfRequested = prf != null,
-                                    discoverable = options.rk == true,
-                                ),
-                            algorithms = algorithms,
-                            excludeIds = credentialIds(map.GetOrDefault(MC_EXCLUDE_LIST, null)),
-                            attestation =
-                                if (strings(map.GetOrDefault(MC_ATTESTATION_FORMATS, null)) == listOf(ATTESTATION_NONE)) {
-                                    AttestationOffer.NotRequested
-                                } else {
-                                    AttestationOffer.Ask
-                                },
-                            prfEval = prf?.eval,
+        ensure(clientDataHash != null && userHandle != null && params != null) { Ctap2Status.MISSING_PARAMETER }
+        checkPinUvAuth(map.GetOrDefault(MC_PIN_UV_AUTH_PARAM, null), map.GetOrDefault(MC_PIN_UV_AUTH_PROTOCOL, null)).bind()
+        val algorithms = algorithms(params).bind()
+        val prf = parseCreationPrf(map.GetOrDefault(MC_EXTENSIONS, null)).bind()
+        val options = optionFlags(map.GetOrDefault(MC_OPTIONS, null)).bind()
+        ensure(options.up != false) { Ctap2Status.INVALID_OPTION }
+        MakeCredentialRequest(
+            clientDataHash = ClientDataHash(clientDataHash),
+            info =
+                RegistrantInfo(
+                    rp = rp,
+                    user =
+                        CredentialUser(
+                            handle = UserHandle.of(userHandle),
+                            name = user.textOrNull("name").orEmpty(),
+                            displayName = user.textOrNull("displayName").orEmpty(),
                         ),
-                    )
-                }
-            }
-        }
-}
-
-private fun algorithms(params: CBORObject): Either<Ctap2Status, List<WebAuthnAlgorithm>> {
-    if (params.type != CBORType.Array) return Either.Left(Ctap2Status.CBOR_UNEXPECTED_TYPE)
-    val entries = params.values
-    return when {
-        entries.any { it.type != CBORType.Map || !it.ContainsKey("type") || !it.ContainsKey("alg") } -> {
-            Either.Left(Ctap2Status.INVALID_CBOR)
-        }
-
-        entries.any { it["type"].type != CBORType.TextString || it["alg"].type != CBORType.Integer } -> {
-            Either.Left(Ctap2Status.CBOR_UNEXPECTED_TYPE)
-        }
-
-        else -> {
-            Either.Right(
-                entries
-                    .filter { it["type"].AsString() == PUBLIC_KEY_TYPE && it["alg"].CanValueFitInInt32() }
-                    .mapNotNull { WebAuthnAlgorithm.fromCoseAlg(it["alg"].AsInt32Value()) },
-            )
-        }
+                    requester = Requester.Hybrid(HybridInitiation.QR_CODE),
+                    credPropsRequested = false,
+                    prfRequested = prf != null,
+                    discoverable = options.rk == true,
+                ),
+            algorithms = algorithms,
+            excludeIds = credentialIds(map.GetOrDefault(MC_EXCLUDE_LIST, null)),
+            attestation =
+                if (strings(map.GetOrDefault(MC_ATTESTATION_FORMATS, null)) == listOf(ATTESTATION_NONE)) {
+                    AttestationOffer.NotRequested
+                } else {
+                    AttestationOffer.Ask
+                },
+            prfEval = prf?.eval,
+        )
     }
-}
+
+private fun algorithms(params: CBORObject): Either<Ctap2Status, List<WebAuthnAlgorithm>> =
+    either {
+        ensure(params.type == CBORType.Array) { Ctap2Status.CBOR_UNEXPECTED_TYPE }
+        val entries = params.values
+        ensure(entries.all { it.type == CBORType.Map && it.ContainsKey("type") && it.ContainsKey("alg") }) { Ctap2Status.INVALID_CBOR }
+        ensure(entries.all { it["type"].type == CBORType.TextString && it["alg"].type == CBORType.Integer }) {
+            Ctap2Status.CBOR_UNEXPECTED_TYPE
+        }
+        entries
+            .filter { it["type"].AsString() == PUBLIC_KEY_TYPE && it["alg"].CanValueFitInInt32() }
+            .mapNotNull { WebAuthnAlgorithm.fromCoseAlg(it["alg"].AsInt32Value()) }
+    }
 
 private fun strings(array: CBORObject?): List<String> {
     if (array == null || array.type != CBORType.Array) return emptyList()

@@ -2,7 +2,8 @@ package app.keyholm.ctap.requests
 
 import app.keyholm.ctap.Ctap2Status
 import arrow.core.Either
-import arrow.core.flatMap
+import arrow.core.raise.either
+import arrow.core.raise.ensure
 import com.upokecenter.cbor.CBORObject
 import com.upokecenter.cbor.CBORType
 
@@ -21,12 +22,9 @@ private fun CBORObject.flag(key: String): Either<Ctap2Status, Boolean?> {
     }
 }
 
-internal fun optionFlags(raw: CBORObject?): Either<Ctap2Status, OptionFlags> {
-    if (raw == null) return Either.Right(OptionFlags(rk = null, up = null, uv = null))
-    if (raw.type != CBORType.Map) return Either.Left(Ctap2Status.CBOR_UNEXPECTED_TYPE)
-    return raw.flag("rk").flatMap { rk ->
-        raw.flag("up").flatMap { up ->
-            raw.flag("uv").map { uv -> OptionFlags(rk, up, uv) }
-        }
+internal fun optionFlags(raw: CBORObject?): Either<Ctap2Status, OptionFlags> =
+    either {
+        if (raw == null) return@either OptionFlags(rk = null, up = null, uv = null)
+        ensure(raw.type == CBORType.Map) { Ctap2Status.CBOR_UNEXPECTED_TYPE }
+        OptionFlags(raw.flag("rk").bind(), raw.flag("up").bind(), raw.flag("uv").bind())
     }
-}

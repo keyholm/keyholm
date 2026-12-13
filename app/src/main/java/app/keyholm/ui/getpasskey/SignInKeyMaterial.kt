@@ -10,6 +10,7 @@ import app.keyholm.ui.common.message
 import app.keyholm.util.logger
 import arrow.core.Either
 import arrow.core.getOrElse
+import arrow.core.raise.either
 import kotlinx.coroutines.CoroutineDispatcher
 import java.security.Signature
 
@@ -29,19 +30,21 @@ internal class SignInKeyMaterial(
 
     suspend fun signFor(record: PasskeyRecord): Either<SignInFailure, Signature> = keys.signatureFor(record).orSignInFailure()
 
-    suspend fun setUpPrf(record: PasskeyRecord): Either<SignInFailure, PasskeyRecord> {
-        val securityLevel =
-            keys.generatePrfKey(record).getOrElse { failure ->
-                val message =
-                    when (failure) {
-                        is KeyFailure.SecureElementUnavailable -> failure.message(ErrorMessages.PRF_SETUP_FAILED)
-                        else -> ErrorMessages.PRF_SETUP_FAILED
-                    }
-                return Either.Left(SignInFailure(message))
-            }
-        val updated = record.copy(keystore = record.keystore.copy(prfSecurityLevel = securityLevel))
-        return updateRecord(updated).map { updated }.mapLeft { SignInFailure(ErrorMessages.PRF_SETUP_FAILED) }
-    }
+    suspend fun setUpPrf(record: PasskeyRecord): Either<SignInFailure, PasskeyRecord> =
+        either {
+            val securityLevel =
+                keys.generatePrfKey(record).getOrElse { failure ->
+                    val message =
+                        when (failure) {
+                            is KeyFailure.SecureElementUnavailable -> failure.message(ErrorMessages.PRF_SETUP_FAILED)
+                            else -> ErrorMessages.PRF_SETUP_FAILED
+                        }
+                    raise(SignInFailure(message))
+                }
+            val updated = record.copy(keystore = record.keystore.copy(prfSecurityLevel = securityLevel))
+            updateRecord(updated).mapLeft { SignInFailure(ErrorMessages.PRF_SETUP_FAILED) }.bind()
+            updated
+        }
 
     suspend fun authenticatorsFor(record: PasskeyRecord): Either<SignInFailure, AuthenticatorPolicy> =
         keys.authenticatorsFor(record).orSignInFailure()

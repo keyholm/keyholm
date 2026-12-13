@@ -33,7 +33,8 @@ import app.keyholm.webauthn.discoverableRequested
 import app.keyholm.webauthn.parseCreationOptions
 import app.keyholm.webauthn.resolveTrustDecision
 import arrow.core.Either
-import arrow.core.flatMap
+import arrow.core.raise.either
+import arrow.core.raise.ensure
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.first
@@ -51,90 +52,91 @@ internal class RegistrationRequestResolver(
     private val dispatcher: CoroutineDispatcher,
     private val prompts: RegistrationPrompts,
 ) {
-    suspend fun prepareRegistration(offer: CreationOffer): Either<RegistrationFailure, RegistrationContext> {
-        val existing =
-            readStore { passkeyRepo.activePasskeys.first() }
-                ?: return Either.Left(RegistrationFailure.Interrupted(ErrorMessages.CHECK_EXISTING_FAILED))
+    suspend fun prepareRegistration(offer: CreationOffer): Either<RegistrationFailure, RegistrationContext> =
+        either {
+            val existing =
+                readStore { passkeyRepo.activePasskeys.first() }
+                    ?: raise(RegistrationFailure.Interrupted(ErrorMessages.CHECK_EXISTING_FAILED))
 
-        return retrieveValidatedRequest().flatMap { resolveValidatedRegistration(it, existing, offer) }
-    }
+            val request = retrieveValidatedRequest().bind()
+            resolveValidatedRegistration(request, existing, offer).bind()
+        }
 
     private suspend fun resolveValidatedRegistration(
         request: CreateRequest,
         existing: List<PasskeyRecord>,
         offer: CreationOffer,
-    ): Either<RegistrationFailure, RegistrationContext> {
-        val options = request.options
-        val rpId = RpId(options.rp.id)
-        val accepted =
-            readStore { deniedAppsRepo.accepted.first() }
-                ?: return Either.Left(RegistrationFailure.Interrupted(ErrorMessages.EXCEPTIONS_READ_FAILED))
+    ): Either<RegistrationFailure, RegistrationContext> =
+        either {
+            val options = request.options
+            val rpId = RpId(options.rp.id)
+            val accepted =
+                readStore { deniedAppsRepo.accepted.first() }
+                    ?: raise(RegistrationFailure.Interrupted(ErrorMessages.EXCEPTIONS_READ_FAILED))
 
-        val decision =
-            context.resolveTrustDecision(
-                request.providerRequest.callingAppInfo,
-                rpId,
-                TrustPolicy(offer.nativeAppTrust, accepted),
-                dispatcher,
-                request.callingRequest.clientDataHash?.let(::ClientDataHash),
-            )
-        val caller =
-            when (decision) {
-                is TrustDecision.Denied -> return Either.Left(denyRegistration(decision))
-                is TrustDecision.Allowed -> decision.caller
+            val decision =
+                context.resolveTrustDecision(
+                    request.providerRequest.callingAppInfo,
+                    rpId,
+                    TrustPolicy(offer.nativeAppTrust, accepted),
+                    dispatcher,
+                    request.callingRequest.clientDataHash?.let(::ClientDataHash),
+                )
+            val caller =
+                when (decision) {
+                    is TrustDecision.Denied -> raise(denyRegistration(decision))
+                    is TrustDecision.Allowed -> decision.caller
+                }
+
+            val userId =
+                try {
+                    B64.dec(options.user.id)
+                } catch (e: IllegalArgumentException) {
+                    log.e(e) { "couldn't decode user.id" }
+                    raise(RegistrationFailure.MalformedRequest(EncodingError(), "user.id is not valid base64url"))
+                }
+            ensure(userId.size in USER_ID_BYTES) { RegistrationFailure.MalformedRequest(DataError(), "user.id must be 1 to 64 bytes") }
+            val info =
+                RegistrantInfo(
+                    rp = RelyingParty(rpId, options.rp.name),
+                    user =
+                        CredentialUser(
+                            handle = UserHandle.of(userId),
+                            name = options.user.name,
+                            displayName = options.user.displayName,
+                        ),
+                    requester = Requester.App(PackageName(request.providerRequest.callingAppInfo.packageName)),
+                    credPropsRequested = options.extensions?.credProps == true,
+                    prfRequested = PrfExtension.requestedAtCreation(options),
+                    discoverable = discoverableRequested(options.authenticatorSelection),
+                )
+
+            val excludeIds = options.excludeCredentials.mapTo(mutableSetOf()) { CredentialId(it.id) }
+            if (existing.anyExcluded(rpId, excludeIds)) {
+                prompts.confirmAlreadyRegistered(request, offer, info).bind()
+            } else {
+                buildRegistrationContext(request, offer, caller, info).bind()
             }
-
-        val userId =
-            try {
-                B64.dec(options.user.id)
-            } catch (e: IllegalArgumentException) {
-                log.e(e) { "couldn't decode user.id" }
-                return Either.Left(RegistrationFailure.MalformedRequest(EncodingError(), "user.id is not valid base64url"))
-            }
-        if (userId.size !in USER_ID_BYTES) {
-            return Either.Left(RegistrationFailure.MalformedRequest(DataError(), "user.id must be 1 to 64 bytes"))
         }
-        val info =
-            RegistrantInfo(
-                rp = RelyingParty(rpId, options.rp.name),
-                user =
-                    CredentialUser(
-                        handle = UserHandle.of(userId),
-                        name = options.user.name,
-                        displayName = options.user.displayName,
-                    ),
-                requester = Requester.App(PackageName(request.providerRequest.callingAppInfo.packageName)),
-                credPropsRequested = options.extensions?.credProps == true,
-                prfRequested = PrfExtension.requestedAtCreation(options),
-                discoverable = discoverableRequested(options.authenticatorSelection),
-            )
-
-        val excludeIds = options.excludeCredentials.mapTo(mutableSetOf()) { CredentialId(it.id) }
-        return if (existing.anyExcluded(rpId, excludeIds)) {
-            prompts.confirmAlreadyRegistered(request, offer, info)
-        } else {
-            buildRegistrationContext(request, offer, caller, info)
-        }
-    }
 
     private suspend fun buildRegistrationContext(
         request: CreateRequest,
         offer: CreationOffer,
         caller: Caller.Trusted,
         info: RegistrantInfo,
-    ): Either<RegistrationFailure, RegistrationContext> {
-        val options = request.options
-        val choice = prompts.resolveCreationChoice(request, offer) ?: return Either.Left(RegistrationFailure.Canceled())
+    ): Either<RegistrationFailure, RegistrationContext> =
+        either {
+            val options = request.options
+            val choice = prompts.resolveCreationChoice(request, offer) ?: raise(RegistrationFailure.Canceled())
 
-        val prfEvalInputs =
-            try {
-                PrfExtension.inputsForCreation(options)
-            } catch (e: IllegalArgumentException) {
-                log.e(e) { "couldn't decode PRF salt" }
-                return Either.Left(RegistrationFailure.MalformedRequest(EncodingError(), "prf salt is not valid base64url"))
-            }
+            val prfEvalInputs =
+                try {
+                    PrfExtension.inputsForCreation(options)
+                } catch (e: IllegalArgumentException) {
+                    log.e(e) { "couldn't decode PRF salt" }
+                    raise(RegistrationFailure.MalformedRequest(EncodingError(), "prf salt is not valid base64url"))
+                }
 
-        return Either.Right(
             RegistrationContext(
                 info = info,
                 challenge = options.challenge,
@@ -144,9 +146,8 @@ internal class RegistrationRequestResolver(
                 includeDeviceProperties = choice.includeDeviceProperties,
                 identifyAsKeyholm = choice.identifyAsKeyholm,
                 prfEvalInputs = prfEvalInputs,
-            ),
-        )
-    }
+            )
+        }
 
     private suspend fun denyRegistration(decision: TrustDecision.Denied): RegistrationFailure {
         if (decision is TrustDecision.Denied.NativeApp) {
@@ -170,17 +171,11 @@ internal class RegistrationRequestResolver(
             Either.Left(RegistrationFailure.MalformedRequest(EncodingError(), "requestJson is not valid creation options"))
         }
 
-    private fun retrieveValidatedRequest(): Either<RegistrationFailure, CreateRequest> {
-        val providerRequest = PendingIntentHandler.retrieveProviderCreateCredentialRequest(intent)
-        val callingRequest = providerRequest?.callingRequest
-        return when {
-            providerRequest == null || callingRequest !is CreatePublicKeyCredentialRequest -> {
-                Either.Left(RegistrationFailure.Internal())
-            }
-
-            else -> {
-                parseOptions(callingRequest.requestJson).map { CreateRequest(providerRequest, callingRequest, it) }
-            }
+    private fun retrieveValidatedRequest(): Either<RegistrationFailure, CreateRequest> =
+        either {
+            val providerRequest = PendingIntentHandler.retrieveProviderCreateCredentialRequest(intent)
+            val callingRequest = providerRequest?.callingRequest
+            ensure(providerRequest != null && callingRequest is CreatePublicKeyCredentialRequest) { RegistrationFailure.Internal() }
+            CreateRequest(providerRequest, callingRequest, parseOptions(callingRequest.requestJson).bind())
         }
-    }
 }

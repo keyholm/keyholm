@@ -4,7 +4,9 @@ import app.keyholm.ctap.CredentialId
 import app.keyholm.ctap.Ctap2Status
 import app.keyholm.ctap.PrfSalts
 import arrow.core.Either
-import arrow.core.flatMap
+import arrow.core.raise.either
+import arrow.core.raise.ensure
+import arrow.core.raise.ensureNotNull
 import com.upokecenter.cbor.CBORObject
 import com.upokecenter.cbor.CBORType
 
@@ -28,68 +30,48 @@ internal class AssertionPrf(
 }
 
 internal fun parseCreationPrf(extensions: CBORObject?): Either<Ctap2Status, CreationPrf?> =
-    prfExtension(extensions).flatMap { prf ->
-        if (prf == null) {
-            Either.Right(null)
-        } else {
-            optionalSalts(prf.GetOrDefault(PRF_EVAL, null)).map { CreationPrf(it) }
+    either {
+        prfExtension(extensions).bind()?.let { prf ->
+            CreationPrf(optionalSalts(prf.GetOrDefault(PRF_EVAL, null)).bind())
         }
     }
 
 internal fun parseAssertionPrf(extensions: CBORObject?): Either<Ctap2Status, AssertionPrf?> =
-    prfExtension(extensions).flatMap { prf ->
-        if (prf == null) {
-            Either.Right(null)
-        } else {
-            optionalSalts(prf.GetOrDefault(PRF_EVAL, null)).flatMap { eval ->
-                byCredential(prf.GetOrDefault(PRF_EVAL_BY_CREDENTIAL, null)).map { AssertionPrf(eval, it) }
-            }
+    either {
+        prfExtension(extensions).bind()?.let { prf ->
+            AssertionPrf(
+                optionalSalts(prf.GetOrDefault(PRF_EVAL, null)).bind(),
+                byCredential(prf.GetOrDefault(PRF_EVAL_BY_CREDENTIAL, null)).bind(),
+            )
         }
     }
 
-private fun prfExtension(extensions: CBORObject?): Either<Ctap2Status, CBORObject?> {
-    if (extensions == null) return Either.Right(null)
-    if (extensions.type != CBORType.Map) return Either.Left(Ctap2Status.CBOR_UNEXPECTED_TYPE)
-    val prf = extensions.GetOrDefault(EXTENSION_PRF, null)
-    return when {
-        prf == null -> Either.Right(null)
-        prf.type != CBORType.Map -> Either.Left(Ctap2Status.CBOR_UNEXPECTED_TYPE)
-        else -> Either.Right(prf)
+private fun prfExtension(extensions: CBORObject?): Either<Ctap2Status, CBORObject?> =
+    either {
+        if (extensions == null) return@either null
+        ensure(extensions.type == CBORType.Map) { Ctap2Status.CBOR_UNEXPECTED_TYPE }
+        val prf = extensions.GetOrDefault(EXTENSION_PRF, null) ?: return@either null
+        ensure(prf.type == CBORType.Map) { Ctap2Status.CBOR_UNEXPECTED_TYPE }
+        prf
     }
-}
 
 private fun optionalSalts(raw: CBORObject?): Either<Ctap2Status, PrfSalts?> = if (raw == null) Either.Right(null) else salts(raw)
 
-private fun salts(raw: CBORObject): Either<Ctap2Status, PrfSalts> {
-    if (raw.type != CBORType.Map) return Either.Left(Ctap2Status.CBOR_UNEXPECTED_TYPE)
-    val first = raw.GetOrDefault(PRF_FIRST, null)
-    val second = raw.GetOrDefault(PRF_SECOND, null)
-    return when {
-        first == null -> Either.Left(Ctap2Status.MISSING_PARAMETER)
-        !isSalt(first) || (second != null && !isSalt(second)) -> Either.Left(Ctap2Status.INVALID_PARAMETER)
-        else -> Either.Right(PrfSalts(first.GetByteString(), second?.GetByteString()))
+private fun salts(raw: CBORObject): Either<Ctap2Status, PrfSalts> =
+    either {
+        ensure(raw.type == CBORType.Map) { Ctap2Status.CBOR_UNEXPECTED_TYPE }
+        val first = ensureNotNull(raw.GetOrDefault(PRF_FIRST, null)) { Ctap2Status.MISSING_PARAMETER }
+        val second = raw.GetOrDefault(PRF_SECOND, null)
+        ensure(isSalt(first) && (second == null || isSalt(second))) { Ctap2Status.INVALID_PARAMETER }
+        PrfSalts(first.GetByteString(), second?.GetByteString())
     }
-}
 
 private fun isSalt(value: CBORObject): Boolean = value.type == CBORType.ByteString && value.GetByteString().size == PRF_SALT_BYTES
 
 private fun byCredential(raw: CBORObject?): Either<Ctap2Status, Map<CredentialId, PrfSalts>> =
-    when {
-        raw == null -> {
-            Either.Right(emptyMap())
-        }
-
-        raw.type != CBORType.Map -> {
-            Either.Left(Ctap2Status.CBOR_UNEXPECTED_TYPE)
-        }
-
-        raw.keys.any { it.type != CBORType.ByteString || it.GetByteString().isEmpty() } -> {
-            Either.Left(Ctap2Status.INVALID_PARAMETER)
-        }
-
-        else -> {
-            raw.keys.fold<CBORObject, Either<Ctap2Status, Map<CredentialId, PrfSalts>>>(Either.Right(emptyMap())) { parsed, key ->
-                parsed.flatMap { map -> salts(raw[key]).map { map + (CredentialId.of(key.GetByteString()) to it) } }
-            }
-        }
+    either {
+        if (raw == null) return@either emptyMap()
+        ensure(raw.type == CBORType.Map) { Ctap2Status.CBOR_UNEXPECTED_TYPE }
+        ensure(raw.keys.all { it.type == CBORType.ByteString && it.GetByteString().isNotEmpty() }) { Ctap2Status.INVALID_PARAMETER }
+        raw.keys.associate { key -> CredentialId.of(key.GetByteString()) to salts(raw[key]).bind() }
     }
