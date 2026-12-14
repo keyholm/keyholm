@@ -3,24 +3,19 @@ package app.keyholm.ui.common
 import android.content.Context
 import androidx.biometric.BiometricManager
 import app.keyholm.keystore.AuthenticatorPolicy
+import arrow.core.Either
 
-sealed interface AuthenticatorsResolution {
-    data class Ready(
-        val value: AuthenticatorPolicy,
-    ) : AuthenticatorsResolution
-
-    data class Unavailable(
-        val message: String,
-    ) : AuthenticatorsResolution
-}
+data class AuthenticatorsUnavailable(
+    val message: String,
+)
 
 fun resolveCreateAuthenticators(
     context: Context,
     policy: AuthenticatorPolicy,
-): AuthenticatorsResolution {
+): Either<AuthenticatorsUnavailable, AuthenticatorPolicy> {
     val canAuthenticate = BiometricManager.from(context).canAuthenticate(policy.promptMask)
     return if (canAuthenticate == BiometricManager.BIOMETRIC_SUCCESS) {
-        AuthenticatorsResolution.Ready(policy)
+        Either.Right(policy)
     } else {
         val reason =
             when (canAuthenticate) {
@@ -32,6 +27,6 @@ fun resolveCreateAuthenticators(
 
                 else -> ErrorMessages.noUsableAuthenticationMethod(canAuthenticate)
             }
-        AuthenticatorsResolution.Unavailable(reason)
+        Either.Left(AuthenticatorsUnavailable(reason))
     }
 }

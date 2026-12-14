@@ -1,11 +1,12 @@
 package app.keyholm.store.encrypted
 
 import androidx.datastore.core.DataStoreFactory
-import app.keyholm.keystore.StoreHmac
 import app.keyholm.keystore.StoreHmacKeyManager
 import app.keyholm.keystore.StoreKeyKind
+import app.keyholm.keystore.StoreKeyNotFound
 import app.keyholm.store.encrypted.crypto.Argon2Cost
 import app.keyholm.store.encrypted.crypto.DekWrapper
+import arrow.core.Either
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import java.io.File
@@ -20,9 +21,9 @@ internal class SoftwareStoreHmacKeyManager : StoreHmacKeyManager {
         keys[kind] = SecretKeySpec(ByteArray(32).also(SecureRandom()::nextBytes), "HmacSHA256")
     }
 
-    override fun hmac(kind: StoreKeyKind): StoreHmac {
-        val key = keys[kind] ?: return StoreHmac.KeyNotFound
-        return StoreHmac.Available(Mac.getInstance("HmacSHA256").apply { init(key) })
+    override fun hmac(kind: StoreKeyKind): Either<StoreKeyNotFound, Mac> {
+        val key = keys[kind] ?: return Either.Left(StoreKeyNotFound)
+        return Either.Right(Mac.getInstance("HmacSHA256").apply { init(key) })
     }
 
     override fun delete(kind: StoreKeyKind) {

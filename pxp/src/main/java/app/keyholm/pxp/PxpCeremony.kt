@@ -14,6 +14,8 @@ import app.keyholm.pxp.ctap.PxpAuthenticator
 import app.keyholm.pxp.ctap.postHandshakeMessage
 import app.keyholm.pxp.qr.PxpQrPayload
 import app.keyholm.pxp.util.logger
+import arrow.core.Either
+import arrow.core.getOrElse
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
@@ -45,16 +47,6 @@ data class PxpStatus(
     val stage: PxpStage,
     val failure: PxpFailure?,
 )
-
-private sealed interface Opening {
-    class Opened(
-        val channel: NoiseChannel,
-    ) : Opening
-
-    class Failed(
-        val failure: PxpFailure,
-    ) : Opening
-}
 
 private sealed interface TunnelResult {
     class Reply(
@@ -99,15 +91,9 @@ class PxpCeremony(
         val nonce = ByteArray(PxpAdvertisement.NONCE_BYTES).also(SecureRandom()::nextBytes)
         val advertisement = PxpAdvertisement.create(payload.qrSecret, nonce, server.psm, crypto::createAdvert)
         val channel =
-            when (val opening = open(server, advertisement)) {
-                is Opening.Failed -> {
-                    fail(opening.failure)
-                    return
-                }
-
-                is Opening.Opened -> {
-                    opening.channel
-                }
+            open(server, advertisement).getOrElse {
+                fail(it)
+                return
             }
         _status.update { it.copy(stage = PxpStage.ClientConnected) }
         channel.use { exchange(it) }
@@ -118,27 +104,27 @@ class PxpCeremony(
     private suspend fun open(
         server: L2capServer,
         advertisement: PxpAdvertisement,
-    ): Opening =
+    ): Either<PxpFailure, NoiseChannel> =
         coroutineScope {
             val accepting = CompletableDeferred<Unit>()
-            val opened = CompletableDeferred<Opening>()
+            val opened = CompletableDeferred<Either<PxpFailure, NoiseChannel>>()
             launch {
                 accepting.await()
                 advertise(context, advertisement.serviceData).collect { state ->
                     log.d { "advertising: $state" }
-                    if (state is AdvertisingState.Failed) opened.complete(Opening.Failed(PxpFailure.Advertising(state.failure)))
+                    if (state is AdvertisingState.Failed) opened.complete(Either.Left(PxpFailure.Advertising(state.failure)))
                 }
             }
             launch {
                 while (true) {
                     val connection =
                         server.accept { accepting.complete(Unit) }.getOrElse {
-                            opened.complete(Opening.Failed(PxpFailure.Accepting(it)))
+                            opened.complete(Either.Left(PxpFailure.Accepting(it)))
                             return@launch
                         }
                     launch {
                         val channel = handshake(connection, advertisement)
-                        if (channel == null || !opened.complete(Opening.Opened(channel))) {
+                        if (channel == null || !opened.complete(Either.Right(channel))) {
                             channel?.close()
                             connection.close()
                         }
@@ -146,7 +132,7 @@ class PxpCeremony(
                 }
             }
             withTimeoutOrNull(CHANNEL_OPEN_TIMEOUT) { opened.await() }
-            opened.complete(Opening.Failed(PxpFailure.Timeout(CHANNEL_OPEN_TIMEOUT)))
+            opened.complete(Either.Left(PxpFailure.Timeout(CHANNEL_OPEN_TIMEOUT)))
             coroutineContext.cancelChildren()
             opened.await()
         }

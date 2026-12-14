@@ -12,6 +12,7 @@ import app.keyholm.store.encrypted.crypto.currentDekOnly
 import app.keyholm.store.encrypted.crypto.withNewDek
 import app.keyholm.store.encrypted.exceptions.StoreKeyLostException
 import app.keyholm.util.logger
+import arrow.core.Either
 import com.google.crypto.tink.KeysetHandle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -58,10 +59,10 @@ internal class StoreKeyRepository(
 
     override suspend fun keyset(): KeysetHandle = passwordMutex.withLock { open(dataStore.data.first()) }
 
-    suspend fun unlock(password: CharArray): PasswordOutcome =
+    suspend fun unlock(password: CharArray): Either<PasswordFailure, Unit> =
         try {
             passwordMutex.withLock {
-                val stored = dataStore.data.first() as? StoredKeyset.Password ?: return PasswordOutcome.Failed
+                val stored = dataStore.data.first() as? StoredKeyset.Password ?: return Either.Left(PasswordFailure.Failed)
                 val derivedKey = inMemoryDerivedKey.kdfForUnlock(password, stored.argon2Salt.toByteArray(), stored.cost)
                 try {
                     val wrappingKey =
@@ -69,26 +70,26 @@ internal class StoreKeyRepository(
                             wrapping.derive(StoreKeyKind.Password, derivedKey)
                         } catch (e: StoreKeyLostException) {
                             log.e(e) { "the password store key is lost" }
-                            return PasswordOutcome.KeyLost
+                            return Either.Left(PasswordFailure.KeyLost)
                         }
                     wrapping.openKeyset(stored.keyset, wrappingKey)
                     inMemoryDerivedKey.keepInMemory(derivedKey.copyOf())
-                    PasswordOutcome.Done
+                    Either.Right(Unit)
                 } catch (e: StoreKeyLostException) {
                     log.w(e) { "the password didn't open the keyset" }
-                    PasswordOutcome.WrongPassword
+                    Either.Left(PasswordFailure.WrongPassword)
                 } finally {
                     derivedKey.fill(0)
                 }
             }
         } catch (e: IOException) {
             log.e(e) { "couldn't unlock the stores" }
-            PasswordOutcome.Failed
+            Either.Left(PasswordFailure.Failed)
         } finally {
             password.fill('\u0000')
         }
 
-    suspend fun setPassword(password: NewPassword): PasswordOutcome =
+    suspend fun setPassword(password: NewPassword): Either<PasswordFailure, Unit> =
         passwordMutex.withLock {
             try {
                 val keyset = open(dataStore.data.first())
@@ -105,23 +106,23 @@ internal class StoreKeyRepository(
                     throw e
                 }
                 if (noPasswordYet) wrapping.deleteKey(StoreKeyKind.Basic)
-                PasswordOutcome.Done
+                Either.Right(Unit)
             } catch (e: IOException) {
                 log.e(e) { "couldn't set the password" }
-                PasswordOutcome.Failed
+                Either.Left(PasswordFailure.Failed)
             } catch (e: GeneralSecurityException) {
                 log.e(e) { "couldn't set the password" }
-                PasswordOutcome.Failed
+                Either.Left(PasswordFailure.Failed)
             } finally {
                 password.chars.fill('\u0000')
             }
         }
 
-    suspend fun removePassword(): PasswordOutcome =
+    suspend fun removePassword(): Either<PasswordFailure, Unit> =
         passwordMutex.withLock {
             try {
                 val noPassword = dataStore.data.first() !is StoredKeyset.Password
-                if (noPassword) return PasswordOutcome.Failed
+                if (noPassword) return Either.Left(PasswordFailure.Failed)
                 val keyset = open(dataStore.data.first())
                 wrapping.generateKey(StoreKeyKind.Basic)
                 val salt = wrapping.newSalt()
@@ -129,13 +130,13 @@ internal class StoreKeyRepository(
                 dataStore.updateData { StoredKeyset.Device(salt, sealed) }
                 wrapping.deleteKey(StoreKeyKind.Password)
                 inMemoryDerivedKey.forget()
-                PasswordOutcome.Done
+                Either.Right(Unit)
             } catch (e: IOException) {
                 log.e(e) { "couldn't remove the password" }
-                PasswordOutcome.Failed
+                Either.Left(PasswordFailure.Failed)
             } catch (e: GeneralSecurityException) {
                 log.e(e) { "couldn't remove the password" }
-                PasswordOutcome.Failed
+                Either.Left(PasswordFailure.Failed)
             }
         }
 

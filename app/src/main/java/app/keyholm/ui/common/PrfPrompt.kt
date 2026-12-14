@@ -68,12 +68,13 @@ internal class PrfPrompt(
         content: AuthenticationRequest.BodyContent,
     ): PrfOutput? {
         val authorized =
-            prompt.authenticate(
-                title = title,
-                cryptoObject = BiometricPrompt.CryptoObject(mac),
-                allowedAuthenticators = authenticators,
-                content = content,
-            ) as? PromptResult.Success
-        return authorized?.crypto?.mac?.let { withContext(dispatcher) { PrfOutput(it.doFinal(salt)) } }
+            prompt
+                .authenticate(
+                    title = title,
+                    cryptoObject = BiometricPrompt.CryptoObject(mac),
+                    allowedAuthenticators = authenticators,
+                    content = content,
+                ).getOrNull()
+        return authorized?.mac?.let { withContext(dispatcher) { PrfOutput(it.doFinal(salt)) } }
     }
 }

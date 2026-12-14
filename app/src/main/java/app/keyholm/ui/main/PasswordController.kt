@@ -2,7 +2,7 @@ package app.keyholm.ui.main
 
 import app.keyholm.store.encrypted.NewPassword
 import app.keyholm.store.encrypted.StoreKeyRepository
-import app.keyholm.ui.common.passwordOutcomeMessage
+import app.keyholm.ui.common.passwordFailureMessage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,7 +23,7 @@ internal class PasswordController(
         _working.value = true
         scope.launch {
             try {
-                passwordOutcomeMessage(storeKeys.setPassword(password))?.let(reportError)
+                storeKeys.setPassword(password).onLeft { reportError(passwordFailureMessage(it)) }
             } finally {
                 _working.value = false
             }
@@ -31,6 +31,6 @@ internal class PasswordController(
     }
 
     fun removePassword() {
-        scope.launch { passwordOutcomeMessage(storeKeys.removePassword())?.let(reportError) }
+        scope.launch { storeKeys.removePassword().onLeft { reportError(passwordFailureMessage(it)) } }
     }
 }

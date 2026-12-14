@@ -2,10 +2,10 @@ package app.keyholm.ui.main
 
 import android.app.Application
 import app.keyholm.store.encrypted.NewPassword
-import app.keyholm.store.encrypted.PasswordOutcome
 import app.keyholm.store.encrypted.StoreProtection
 import app.keyholm.store.encrypted.softwareStoreKeyRepository
 import app.keyholm.ui.common.ErrorMessages
+import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -79,7 +79,7 @@ class PasswordControllerTest {
     @Test
     fun failedSetPasswordIsReported() =
         runBlocking<Unit> {
-            assertThat(storeKeys.setPassword(NewPassword(PASSWORD.toCharArray()))).isEqualTo(PasswordOutcome.Done)
+            assertThat(storeKeys.setPassword(NewPassword(PASSWORD.toCharArray()))).isEqualTo(Either.Right(Unit))
             storeKeys.lock()
 
             controller.setPassword(NewPassword("new password".toCharArray()))
@@ -91,7 +91,7 @@ class PasswordControllerTest {
     @Test
     fun removePasswordReturnsToDeviceProtection() =
         runBlocking<Unit> {
-            assertThat(storeKeys.setPassword(NewPassword(PASSWORD.toCharArray()))).isEqualTo(PasswordOutcome.Done)
+            assertThat(storeKeys.setPassword(NewPassword(PASSWORD.toCharArray()))).isEqualTo(Either.Right(Unit))
 
             controller.removePassword()
 

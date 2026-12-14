@@ -27,12 +27,13 @@ import app.keyholm.webauthn.CreationOptions
 import app.keyholm.webauthn.InvalidOptionsException
 import app.keyholm.webauthn.PackageName
 import app.keyholm.webauthn.PrfExtension
-import app.keyholm.webauthn.TrustDecision
+import app.keyholm.webauthn.TrustDenial
 import app.keyholm.webauthn.TrustPolicy
 import app.keyholm.webauthn.discoverableRequested
 import app.keyholm.webauthn.parseCreationOptions
 import app.keyholm.webauthn.resolveTrustDecision
 import arrow.core.Either
+import arrow.core.getOrElse
 import arrow.core.raise.either
 import arrow.core.raise.ensure
 import co.touchlab.kermit.Logger
@@ -82,11 +83,7 @@ internal class RegistrationRequestResolver(
                     dispatcher,
                     request.callingRequest.clientDataHash?.let(::ClientDataHash),
                 )
-            val caller =
-                when (decision) {
-                    is TrustDecision.Denied -> raise(denyRegistration(decision))
-                    is TrustDecision.Allowed -> decision.caller
-                }
+            val caller = decision.getOrElse { raise(denyRegistration(it)) }
 
             val userId =
                 try {
@@ -149,15 +146,15 @@ internal class RegistrationRequestResolver(
             )
         }
 
-    private suspend fun denyRegistration(decision: TrustDecision.Denied): RegistrationFailure {
-        if (decision is TrustDecision.Denied.NativeApp) {
-            val ref = decision.ref
+    private suspend fun denyRegistration(denial: TrustDenial): RegistrationFailure {
+        if (denial is TrustDenial.NativeApp) {
+            val ref = denial.ref
             deniedAppsRepo.record(ref.rpId, ref.packageName, ref.certFingerprints).onFailure {
                 log.e(it) { "couldn't record the denial" }
                 Toast.makeText(context, ErrorMessages.DENIAL_RECORD_FAILED, Toast.LENGTH_LONG).show()
             }
         }
-        return RegistrationFailure.NoCreateOption(decision.message)
+        return RegistrationFailure.NoCreateOption(denial.message)
     }
 
     private fun parseOptions(requestJson: String): Either<RegistrationFailure, CreationOptions> =

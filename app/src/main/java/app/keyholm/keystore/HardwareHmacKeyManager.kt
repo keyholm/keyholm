@@ -5,6 +5,7 @@ import android.security.keystore.KeyProperties
 import android.security.keystore.StrongBoxUnavailableException
 import app.keyholm.keystore.PasskeyKeyManager.Companion.ANDROID_KEYSTORE
 import app.keyholm.util.logger
+import arrow.core.Either
 import java.security.KeyStore
 import javax.crypto.KeyGenerator
 import javax.crypto.Mac
@@ -12,20 +13,14 @@ import javax.crypto.SecretKey
 
 enum class StoreKeyKind { Basic, Password }
 
-sealed interface StoreHmac {
-    class Available(
-        val mac: Mac,
-    ) : StoreHmac
-
-    data object KeyNotFound : StoreHmac
-}
+data object StoreKeyNotFound
 
 interface StoreHmacKeyManager {
     fun generate(kind: StoreKeyKind)
 
     fun delete(kind: StoreKeyKind)
 
-    fun hmac(kind: StoreKeyKind): StoreHmac
+    fun hmac(kind: StoreKeyKind): Either<StoreKeyNotFound, Mac>
 }
 
 class HardwareHmacKeyManager : StoreHmacKeyManager {
@@ -58,9 +53,9 @@ class HardwareHmacKeyManager : StoreHmacKeyManager {
 
     override fun delete(kind: StoreKeyKind) = keyStore.deleteEntry(alias(kind))
 
-    override fun hmac(kind: StoreKeyKind): StoreHmac {
-        val key = keyStore.getKey(alias(kind), null) as SecretKey? ?: return StoreHmac.KeyNotFound
-        return StoreHmac.Available(Mac.getInstance(MAC_ALGORITHM_HMAC_SHA256).apply { init(key) })
+    override fun hmac(kind: StoreKeyKind): Either<StoreKeyNotFound, Mac> {
+        val key = keyStore.getKey(alias(kind), null) as SecretKey? ?: return Either.Left(StoreKeyNotFound)
+        return Either.Right(Mac.getInstance(MAC_ALGORITHM_HMAC_SHA256).apply { init(key) })
     }
 
     companion object {

@@ -16,7 +16,6 @@ import app.keyholm.settings.SettingsRepository
 import app.keyholm.settings.UnlockRequirement
 import app.keyholm.store.PasskeyRepository
 import app.keyholm.store.readStore
-import app.keyholm.ui.common.AuthenticatorsResolution
 import app.keyholm.ui.common.CryptoPrompt
 import app.keyholm.ui.common.PasswordSheet
 import app.keyholm.ui.common.UNLOCK_PASSKEYS_DESCRIPTION
@@ -24,6 +23,7 @@ import app.keyholm.ui.common.UNLOCK_PASSKEYS_TITLE
 import app.keyholm.ui.common.WorkingIndicator
 import app.keyholm.ui.common.resolveCreateAuthenticators
 import app.keyholm.ui.theme.KeyholmTheme
+import arrow.core.Either
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -111,11 +111,11 @@ class UnlockActivity internal constructor(
                     dispatcher,
                 ) { resolveCreateAuthenticators(this@UnlockActivity, AuthenticatorPolicy.Either) }
         ) {
-            is AuthenticatorsResolution.Unavailable -> {
+            is Either.Left -> {
                 false
             }
 
-            is AuthenticatorsResolution.Ready -> {
+            is Either.Right -> {
                 cryptoPrompt.confirm(
                     title = UNLOCK_PASSKEYS_TITLE,
                     allowedAuthenticators = authenticators.value,

@@ -2,6 +2,7 @@ package app.keyholm.webauthn
 
 import app.keyholm.ctap.RpId
 import app.keyholm.ui.common.ErrorMessages
+import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 
@@ -23,7 +24,7 @@ class CallerTrustTest {
         val caller = Caller.Privileged.Origin("https://example.com")
 
         for (trust in listOf(NativeAppTrust.DenyAll, NativeAppTrust.AllowAll, NativeAppTrust.Community(emptyMap()))) {
-            assertThat(caller.decide(trust)).isEqualTo(TrustDecision.Allowed(caller))
+            assertThat(caller.decide(trust)).isEqualTo(Either.Right(caller))
         }
     }
 
@@ -32,21 +33,23 @@ class CallerTrustTest {
         for (trust in listOf(NativeAppTrust.DenyAll, NativeAppTrust.AllowAll, NativeAppTrust.Community(emptyMap()))) {
             assertThat(
                 Caller.Untrusted.decide(trust, grant = GrantSource.User),
-            ).isEqualTo(TrustDecision.Denied.Other(ErrorMessages.CALLER_UNVERIFIED))
+            ).isEqualTo(Either.Left(TrustDenial.Other(ErrorMessages.CALLER_UNVERIFIED)))
         }
     }
 
     @Test
     fun `native app caller is allowed when trust is allow all`() {
-        assertThat(nativeApp.decide(NativeAppTrust.AllowAll)).isEqualTo(TrustDecision.Allowed(nativeApp))
+        assertThat(nativeApp.decide(NativeAppTrust.AllowAll)).isEqualTo(Either.Right(nativeApp))
     }
 
     @Test
     fun `native app caller is denied when trust is deny all`() {
         assertThat(nativeApp.decide(NativeAppTrust.DenyAll)).isEqualTo(
-            TrustDecision.Denied.NativeApp(
-                ErrorMessages.NATIVE_APP_TRUST_DENIED,
-                DeniedNativeAppRef(RP_ID, PACKAGE_NAME, FINGERPRINTS),
+            Either.Left(
+                TrustDenial.NativeApp(
+                    ErrorMessages.NATIVE_APP_TRUST_DENIED,
+                    DeniedNativeAppRef(RP_ID, PACKAGE_NAME, FINGERPRINTS),
+                ),
             ),
         )
     }
@@ -54,15 +57,17 @@ class CallerTrustTest {
     @Test
     fun `native app caller is allowed when the community grant is present`() {
         assertThat(nativeApp.decide(NativeAppTrust.Community(emptyMap()), grant = GrantSource.Community))
-            .isEqualTo(TrustDecision.Allowed(nativeApp))
+            .isEqualTo(Either.Right(nativeApp))
     }
 
     @Test
     fun `native app caller is denied when trust is community and the grant is absent`() {
         assertThat(nativeApp.decide(NativeAppTrust.Community(emptyMap()))).isEqualTo(
-            TrustDecision.Denied.NativeApp(
-                ErrorMessages.CALLER_UNVERIFIED,
-                DeniedNativeAppRef(RP_ID, PACKAGE_NAME, FINGERPRINTS),
+            Either.Left(
+                TrustDenial.NativeApp(
+                    ErrorMessages.CALLER_UNVERIFIED,
+                    DeniedNativeAppRef(RP_ID, PACKAGE_NAME, FINGERPRINTS),
+                ),
             ),
         )
     }
@@ -70,21 +75,23 @@ class CallerTrustTest {
     @Test
     fun `user-accepted grant allows the caller even when trust is deny all`() {
         assertThat(nativeApp.decide(NativeAppTrust.DenyAll, grant = GrantSource.User))
-            .isEqualTo(TrustDecision.Allowed(nativeApp))
+            .isEqualTo(Either.Right(nativeApp))
     }
 
     @Test
     fun `user-accepted grant allows the caller when the community grant is absent`() {
         assertThat(nativeApp.decide(NativeAppTrust.Community(emptyMap()), grant = GrantSource.User))
-            .isEqualTo(TrustDecision.Allowed(nativeApp))
+            .isEqualTo(Either.Right(nativeApp))
     }
 
     @Test
     fun `a community grant does not survive deny all`() {
         assertThat(nativeApp.decide(NativeAppTrust.DenyAll, grant = GrantSource.Community)).isEqualTo(
-            TrustDecision.Denied.NativeApp(
-                ErrorMessages.NATIVE_APP_TRUST_DENIED,
-                DeniedNativeAppRef(RP_ID, PACKAGE_NAME, FINGERPRINTS),
+            Either.Left(
+                TrustDenial.NativeApp(
+                    ErrorMessages.NATIVE_APP_TRUST_DENIED,
+                    DeniedNativeAppRef(RP_ID, PACKAGE_NAME, FINGERPRINTS),
+                ),
             ),
         )
     }
@@ -95,7 +102,7 @@ class CallerTrustTest {
 
         val decision = nativeApp.decide(NativeAppTrust.DenyAll, fingerprints = multi)
 
-        assertThat((decision as TrustDecision.Denied.NativeApp).ref)
+        assertThat((decision.leftOrNull() as TrustDenial.NativeApp).ref)
             .isEqualTo(DeniedNativeAppRef(RP_ID, PACKAGE_NAME, multi))
     }
 }

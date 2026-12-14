@@ -33,9 +33,9 @@ private class RecordingAuthenticator(
         cryptoObject: BiometricPrompt.CryptoObject,
         allowedAuthenticators: AuthenticatorPolicy,
         content: AuthenticationRequest.BodyContent,
-    ): PromptResult {
+    ): Either<PromptFailure, BiometricPrompt.CryptoObject> {
         macs += checkNotNull(cryptoObject.mac) { "PrfPrompt always prompts with a Mac" }
-        return if (macs.size >= declineFrom) PromptResult.Canceled else PromptResult.Success(cryptoObject)
+        return if (macs.size >= declineFrom) Either.Left(PromptFailure.Canceled) else Either.Right(cryptoObject)
     }
 }
 

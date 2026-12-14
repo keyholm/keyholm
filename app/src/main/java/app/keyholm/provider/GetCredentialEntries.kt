@@ -17,7 +17,6 @@ import app.keyholm.store.PasskeyRepository
 import app.keyholm.store.readStore
 import app.keyholm.util.logger
 import app.keyholm.webauthn.NativeAppTrust
-import app.keyholm.webauthn.TrustDecision
 import app.keyholm.webauthn.TrustPolicy
 import app.keyholm.webauthn.parseRequestOptionsOrLog
 import app.keyholm.webauthn.resolveTrustDecision
@@ -86,7 +85,7 @@ internal class GetCredentialEntries(
     ): Boolean {
         if (callingAppInfo == null) return false
         val accepted = readStore { deniedAppsRepo.accepted.first() } ?: return false
-        return context.resolveTrustDecision(callingAppInfo, rpId, TrustPolicy(trust, accepted), dispatcher) is TrustDecision.Allowed
+        return context.resolveTrustDecision(callingAppInfo, rpId, TrustPolicy(trust, accepted), dispatcher).isRight()
     }
 
     private fun credentialPendingIntent(

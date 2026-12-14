@@ -9,6 +9,7 @@ import app.keyholm.ctap.RpId
 import app.keyholm.ui.common.ErrorMessages
 import app.keyholm.util.B64
 import app.keyholm.util.sha256
+import arrow.core.Either
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -38,23 +39,17 @@ sealed interface Caller {
     ) : Trusted
 }
 
-internal sealed interface TrustDecision {
-    data class Allowed(
-        val caller: Caller.Trusted,
-    ) : TrustDecision
+internal sealed interface TrustDenial {
+    val message: String
 
-    sealed interface Denied : TrustDecision {
-        val message: String
+    data class NativeApp(
+        override val message: String,
+        val ref: DeniedNativeAppRef,
+    ) : TrustDenial
 
-        data class NativeApp(
-            override val message: String,
-            val ref: DeniedNativeAppRef,
-        ) : Denied
-
-        data class Other(
-            override val message: String,
-        ) : Denied
-    }
+    data class Other(
+        override val message: String,
+    ) : TrustDenial
 }
 
 internal data class TrustPolicy(
@@ -79,33 +74,33 @@ internal fun Caller.applyNativeAppTrust(
     trust: NativeAppTrust,
     ref: DeniedNativeAppRef,
     grant: GrantSource,
-): TrustDecision =
+): Either<TrustDenial, Caller.Trusted> =
     when (this) {
-        is Caller.Untrusted -> TrustDecision.Denied.Other(ErrorMessages.CALLER_UNVERIFIED)
+        is Caller.Untrusted -> Either.Left(TrustDenial.Other(ErrorMessages.CALLER_UNVERIFIED))
         is Caller.Normal -> nativeAppTrustDecision(trust, ref, grant)
-        is Caller.Privileged -> TrustDecision.Allowed(this)
+        is Caller.Privileged -> Either.Right(this)
     }
 
 private fun Caller.Normal.nativeAppTrustDecision(
     trust: NativeAppTrust,
     ref: DeniedNativeAppRef,
     grant: GrantSource,
-): TrustDecision {
-    if (grant == GrantSource.User) return TrustDecision.Allowed(this)
+): Either<TrustDenial, Caller.Trusted> {
+    if (grant == GrantSource.User) return Either.Right(this)
     return when (trust) {
         NativeAppTrust.AllowAll -> {
-            TrustDecision.Allowed(this)
+            Either.Right(this)
         }
 
         NativeAppTrust.DenyAll -> {
-            TrustDecision.Denied.NativeApp(ErrorMessages.NATIVE_APP_TRUST_DENIED, ref)
+            Either.Left(TrustDenial.NativeApp(ErrorMessages.NATIVE_APP_TRUST_DENIED, ref))
         }
 
         is NativeAppTrust.Community -> {
             if (grant == GrantSource.Community) {
-                TrustDecision.Allowed(this)
+                Either.Right(this)
             } else {
-                TrustDecision.Denied.NativeApp(ErrorMessages.CALLER_UNVERIFIED, ref)
+                Either.Left(TrustDenial.NativeApp(ErrorMessages.CALLER_UNVERIFIED, ref))
             }
         }
     }
@@ -140,7 +135,7 @@ internal suspend fun Context.resolveTrustDecision(
     policy: TrustPolicy,
     dispatcher: CoroutineDispatcher,
     providedHash: ClientDataHash? = null,
-): TrustDecision {
+): Either<TrustDenial, Caller.Trusted> {
     val allowlist = PrivilegedAllowlist.load(applicationContext, dispatcher)
     val caller = callingAppInfo.resolveCaller(allowlist, providedHash)
     val pkg = PackageName(callingAppInfo.packageName)

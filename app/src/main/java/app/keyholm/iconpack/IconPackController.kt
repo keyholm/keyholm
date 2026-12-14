@@ -29,11 +29,15 @@ class IconPackController(
 
     fun import(uri: Uri) {
         scope.launch {
-            when (val result = storage.import(uri)) {
-                is IconPackImport.Installed -> _pack.getAndUpdate { result.pack }?.close()
-                IconPackImport.Invalid -> onError(ErrorMessages.ICON_PACK_NOT_A_PACK)
-                IconPackImport.InstallFailed -> onError(ErrorMessages.ICON_PACK_INSTALL_FAILED)
-            }
+            storage.import(uri).fold(
+                ifLeft = {
+                    when (it) {
+                        IconPackImportFailure.Invalid -> onError(ErrorMessages.ICON_PACK_NOT_A_PACK)
+                        IconPackImportFailure.InstallFailed -> onError(ErrorMessages.ICON_PACK_INSTALL_FAILED)
+                    }
+                },
+                ifRight = { installed -> _pack.getAndUpdate { installed }?.close() },
+            )
         }
     }
 

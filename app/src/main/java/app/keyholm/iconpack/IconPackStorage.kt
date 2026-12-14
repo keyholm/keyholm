@@ -3,6 +3,10 @@ package app.keyholm.iconpack
 import android.content.Context
 import android.net.Uri
 import app.keyholm.util.logger
+import arrow.core.Either
+import arrow.core.raise.either
+import arrow.core.raise.ensure
+import arrow.core.raise.ensureNotNull
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -22,14 +26,10 @@ private const val MAX_DEFINITION_BYTES = 4 * 1024 * 1024
 
 private val json = Json { ignoreUnknownKeys = true }
 
-sealed interface IconPackImport {
-    data class Installed(
-        val pack: IconPack,
-    ) : IconPackImport
+sealed interface IconPackImportFailure {
+    data object Invalid : IconPackImportFailure
 
-    data object Invalid : IconPackImport
-
-    data object InstallFailed : IconPackImport
+    data object InstallFailed : IconPackImportFailure
 }
 
 sealed interface IconPackLoad {
@@ -42,16 +42,14 @@ sealed interface IconPackLoad {
     data object Damaged : IconPackLoad
 }
 
-private sealed interface SourceCopy {
-    data object Copied : SourceCopy
-
+private sealed interface SourceCopyFailure {
     data class SourceFailed(
         val error: Throwable,
-    ) : SourceCopy
+    ) : SourceCopyFailure
 
     data class WriteFailed(
         val error: Throwable,
-    ) : SourceCopy
+    ) : SourceCopyFailure
 }
 
 class IconPackStorage(
@@ -76,7 +74,7 @@ class IconPackStorage(
             IconPackLoad.Loaded(IconPack(definition, zip, publicSuffixes, dispatcher, renderDispatcher))
         }
 
-    suspend fun import(uri: Uri): IconPackImport =
+    suspend fun import(uri: Uri): Either<IconPackImportFailure, IconPack> =
         withContext(dispatcher) {
             val incoming = File(appContext.filesDir, INCOMING_FILE)
             try {
@@ -94,60 +92,67 @@ class IconPackStorage(
     private fun install(
         uri: Uri,
         incoming: File,
-    ): IconPackImport {
-        val source =
-            runCatching { appContext.contentResolver.openInputStream(uri) }
-                .onFailure { log.e(it) { "couldn't open $uri" } }
-                .onSuccess { if (it == null) log.e { "no stream for $uri" } }
-                .getOrNull() ?: return IconPackImport.Invalid
-        return when (val copy = source.use { copy(it, incoming) }) {
-            SourceCopy.Copied -> {
-                installCopy(incoming)
-            }
+    ): Either<IconPackImportFailure, IconPack> =
+        either {
+            val source =
+                ensureNotNull(
+                    runCatching { appContext.contentResolver.openInputStream(uri) }
+                        .onFailure { log.e(it) { "couldn't open $uri" } }
+                        .onSuccess { if (it == null) log.e { "no stream for $uri" } }
+                        .getOrNull(),
+                ) { IconPackImportFailure.Invalid }
+            source
+                .use { copy(it, incoming) }
+                .mapLeft { failure ->
+                    when (failure) {
+                        is SourceCopyFailure.SourceFailed -> {
+                            log.e(failure.error) { "couldn't read $uri" }
+                            IconPackImportFailure.Invalid
+                        }
 
-            is SourceCopy.SourceFailed -> {
-                log.e(copy.error) { "couldn't read $uri" }
-                IconPackImport.Invalid
-            }
+                        is SourceCopyFailure.WriteFailed -> {
+                            log.e(failure.error) { "couldn't write ${incoming.name}" }
+                            IconPackImportFailure.InstallFailed
+                        }
+                    }
+                }.bind()
+            installCopy(incoming).bind()
+        }
 
-            is SourceCopy.WriteFailed -> {
-                log.e(copy.error) { "couldn't write ${incoming.name}" }
-                IconPackImport.InstallFailed
+    private fun installCopy(incoming: File): Either<IconPackImportFailure, IconPack> =
+        either {
+            val zip = ensureNotNull(openZip(incoming)) { IconPackImportFailure.Invalid }
+            val definition =
+                ensureNotNull(readDefinition(zip)) {
+                    zip.close()
+                    IconPackImportFailure.Invalid
+                }
+            ensure(incoming.renameTo(packFile)) {
+                zip.close()
+                IconPackImportFailure.InstallFailed
             }
+            IconPack(definition, zip, publicSuffixes, dispatcher, renderDispatcher)
         }
-    }
-
-    private fun installCopy(incoming: File): IconPackImport {
-        val zip = openZip(incoming) ?: return IconPackImport.Invalid
-        val definition = readDefinition(zip)
-        if (definition == null) {
-            zip.close()
-            return IconPackImport.Invalid
-        }
-        if (!incoming.renameTo(packFile)) {
-            zip.close()
-            return IconPackImport.InstallFailed
-        }
-        return IconPackImport.Installed(IconPack(definition, zip, publicSuffixes, dispatcher, renderDispatcher))
-    }
 
     private fun copy(
         input: InputStream,
         incoming: File,
-    ): SourceCopy =
-        runCatching { incoming.outputStream() }.fold(
-            onSuccess = { output -> output.use { transfer(input, it, ByteArray(DEFAULT_BUFFER_SIZE)) } },
-            onFailure = { SourceCopy.WriteFailed(it) },
-        )
+    ): Either<SourceCopyFailure, Unit> =
+        either {
+            val output =
+                runCatching { incoming.outputStream() }
+                    .getOrElse { raise(SourceCopyFailure.WriteFailed(it)) }
+            output.use { transfer(input, it, ByteArray(DEFAULT_BUFFER_SIZE)) }.bind()
+        }
 
     private tailrec fun transfer(
         input: InputStream,
         output: OutputStream,
         buffer: ByteArray,
-    ): SourceCopy {
-        val count = runCatching { input.read(buffer) }.getOrElse { return SourceCopy.SourceFailed(it) }
-        if (count < 0) return SourceCopy.Copied
-        runCatching { output.write(buffer, 0, count) }.onFailure { return SourceCopy.WriteFailed(it) }
+    ): Either<SourceCopyFailure, Unit> {
+        val count = runCatching { input.read(buffer) }.getOrElse { return Either.Left(SourceCopyFailure.SourceFailed(it)) }
+        if (count < 0) return Either.Right(Unit)
+        runCatching { output.write(buffer, 0, count) }.onFailure { return Either.Left(SourceCopyFailure.WriteFailed(it)) }
         return transfer(input, output, buffer)
     }
 

@@ -17,11 +17,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.keyholm.keystore.AuthenticatorPolicy
-import app.keyholm.ui.common.AuthenticatorsResolution
 import app.keyholm.ui.common.CryptoPrompt
 import app.keyholm.ui.common.LockedLayout
 import app.keyholm.ui.common.PasswordUnlock
 import app.keyholm.ui.common.resolveCreateAuthenticators
+import arrow.core.Either
 import kotlinx.coroutines.launch
 
 private const val UNLOCK_PROMPT_TITLE = "Unlock Keyholm"
@@ -53,11 +53,11 @@ private fun PromptUnlock(
     val unlock: () -> Unit = {
         scope.launch {
             when (val authenticators = resolveCreateAuthenticators(context, AuthenticatorPolicy.Either)) {
-                is AuthenticatorsResolution.Unavailable -> {
-                    unavailable = authenticators.message
+                is Either.Left -> {
+                    unavailable = authenticators.value.message
                 }
 
-                is AuthenticatorsResolution.Ready -> {
+                is Either.Right -> {
                     viewModel.lock.unlockWith {
                         cryptoPrompt.confirm(
                             title = UNLOCK_PROMPT_TITLE,

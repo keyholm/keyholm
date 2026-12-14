@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalView
 import androidx.fragment.app.FragmentActivity
 import app.keyholm.keystore.AuthenticatorPolicy
+import arrow.core.Either
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
@@ -23,18 +24,14 @@ internal val CANCELLATION_ERRORS =
         BiometricPrompt.ERROR_NEGATIVE_BUTTON,
     )
 
-sealed interface PromptResult {
-    data class Success(
-        val crypto: BiometricPrompt.CryptoObject,
-    ) : PromptResult
+sealed interface PromptFailure {
+    data object Canceled : PromptFailure
 
-    data object Canceled : PromptResult
+    data object Interrupted : PromptFailure
 
-    data object Interrupted : PromptResult
+    data object Failed : PromptFailure
 
-    data object Failed : PromptResult
-
-    data object NoCryptoObject : PromptResult
+    data object NoCryptoObject : PromptFailure
 }
 
 internal class ResultSlot {
@@ -59,7 +56,7 @@ interface CryptoAuthenticator {
         cryptoObject: BiometricPrompt.CryptoObject,
         allowedAuthenticators: AuthenticatorPolicy,
         content: AuthenticationRequest.BodyContent,
-    ): PromptResult
+    ): Either<PromptFailure, BiometricPrompt.CryptoObject>
 }
 
 class CryptoPrompt internal constructor(
@@ -72,27 +69,27 @@ class CryptoPrompt internal constructor(
         cryptoObject: BiometricPrompt.CryptoObject,
         allowedAuthenticators: AuthenticatorPolicy,
         content: AuthenticationRequest.BodyContent,
-    ): PromptResult {
+    ): Either<PromptFailure, BiometricPrompt.CryptoObject> {
         val result = prompt(title, cryptoObject, allowedAuthenticators, content)
         return when {
             result is AuthenticationResult.Success -> {
-                result.crypto?.let(PromptResult::Success) ?: PromptResult.NoCryptoObject
+                result.crypto?.let { Either.Right(it) } ?: Either.Left(PromptFailure.NoCryptoObject)
             }
 
             result is AuthenticationResult.CustomFallbackSelected -> {
-                PromptResult.Canceled
+                Either.Left(PromptFailure.Canceled)
             }
 
             result is AuthenticationResult.Error && result.errorCode in CANCELLATION_ERRORS -> {
-                PromptResult.Canceled
+                Either.Left(PromptFailure.Canceled)
             }
 
             result is AuthenticationResult.Error && result.errorCode == BiometricPrompt.ERROR_CANCELED -> {
-                PromptResult.Interrupted
+                Either.Left(PromptFailure.Interrupted)
             }
 
             else -> {
-                PromptResult.Failed
+                Either.Left(PromptFailure.Failed)
             }
         }
     }

@@ -26,7 +26,7 @@ fun RelayedPrompts(
                     pending.request.content,
                 )
             // Left pending on rotation so the recreated Activity shows it again.
-            if (result != PromptResult.Interrupted || activity?.isChangingConfigurations != true) {
+            if (result.leftOrNull() != PromptFailure.Interrupted || activity?.isChangingConfigurations != true) {
                 pending.response.complete(result)
             }
         }

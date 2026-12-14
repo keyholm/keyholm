@@ -3,6 +3,7 @@ package app.keyholm.store
 import android.net.Uri
 import app.keyholm.ctap.RpId
 import app.keyholm.util.B64
+import arrow.core.Either
 import co.touchlab.kermit.Logger
 import com.upokecenter.cbor.CBORException
 import com.upokecenter.cbor.CBORObject
@@ -59,25 +60,21 @@ fun migrationExportUri(entries: List<MigrationExportEntry>): String {
     return "$MIGRATION_URI_SCHEME://$MIGRATION_URI_HOST?$MIGRATION_URI_PARAM=$encoded"
 }
 
-sealed interface MigrationImport {
-    data class Entries(
-        val entries: List<MigrationExportEntry>,
-    ) : MigrationImport
+sealed interface MigrationImportFailure {
+    data object NotAMigrationLink : MigrationImportFailure
 
-    data object NotAMigrationLink : MigrationImport
-
-    data object Malformed : MigrationImport
+    data object Malformed : MigrationImportFailure
 }
 
 fun migrationImportEntries(
     log: Logger,
     uri: Uri,
-): MigrationImport {
+): Either<MigrationImportFailure, List<MigrationExportEntry>> {
     if (uri.scheme != MIGRATION_URI_SCHEME || uri.host != MIGRATION_URI_HOST) {
-        return MigrationImport.NotAMigrationLink
+        return Either.Left(MigrationImportFailure.NotAMigrationLink)
     }
-    val encoded = uri.getQueryParameter(MIGRATION_URI_PARAM) ?: return MigrationImport.Malformed
-    if (encoded.length > MAX_ENCODED_LENGTH) return MigrationImport.Malformed
+    val encoded = uri.getQueryParameter(MIGRATION_URI_PARAM) ?: return Either.Left(MigrationImportFailure.Malformed)
+    if (encoded.length > MAX_ENCODED_LENGTH) return Either.Left(MigrationImportFailure.Malformed)
     val entries =
         try {
             val array = CBORObject.DecodeFromBytes(B64.dec(encoded))
@@ -90,7 +87,7 @@ fun migrationImportEntries(
             log.w(e) { "the migration link isn't valid base64url, or an entry is malformed" }
             null
         }
-    return if (entries.isNullOrEmpty()) MigrationImport.Malformed else MigrationImport.Entries(entries)
+    return if (entries.isNullOrEmpty()) Either.Left(MigrationImportFailure.Malformed) else Either.Right(entries)
 }
 
 data class ImportResult(

@@ -10,6 +10,8 @@ import android.bluetooth.le.BluetoothLeAdvertiser
 import android.content.Context
 import android.os.ParcelUuid
 import androidx.annotation.RequiresPermission
+import arrow.core.Either
+import arrow.core.getOrElse
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -44,16 +46,6 @@ sealed interface AdvertisingState {
     ) : AdvertisingState
 }
 
-private sealed interface ResolvedAdvertiser {
-    class Ready(
-        val advertiser: BluetoothLeAdvertiser,
-    ) : ResolvedAdvertiser
-
-    class Unavailable(
-        val failure: AdvertisingFailure,
-    ) : ResolvedAdvertiser
-}
-
 @RequiresPermission(Manifest.permission.BLUETOOTH_ADVERTISE)
 fun advertise(
     context: Context,
@@ -61,16 +53,10 @@ fun advertise(
 ): Flow<AdvertisingState> =
     callbackFlow {
         val advertiser =
-            when (val resolved = resolveAdvertiser(context)) {
-                is ResolvedAdvertiser.Unavailable -> {
-                    trySend(AdvertisingState.Failed(resolved.failure))
-                    close()
-                    return@callbackFlow
-                }
-
-                is ResolvedAdvertiser.Ready -> {
-                    resolved.advertiser
-                }
+            resolveAdvertiser(context).getOrElse {
+                trySend(AdvertisingState.Failed(it))
+                close()
+                return@callbackFlow
             }
         val callback =
             object : AdvertisingSetCallback() {
@@ -103,20 +89,20 @@ fun advertise(
         awaitClose { advertiser.stopAdvertisingSet(callback) }
     }
 
-private fun resolveAdvertiser(context: Context): ResolvedAdvertiser {
+private fun resolveAdvertiser(context: Context): Either<AdvertisingFailure, BluetoothLeAdvertiser> {
     val adapter =
         context.getSystemService(BluetoothManager::class.java)?.adapter
-            ?: return ResolvedAdvertiser.Unavailable(AdvertisingFailure.NoAdapter)
+            ?: return Either.Left(AdvertisingFailure.NoAdapter)
     if (!adapter.isEnabled) {
-        return ResolvedAdvertiser.Unavailable(AdvertisingFailure.BluetoothOff)
+        return Either.Left(AdvertisingFailure.BluetoothOff)
     }
     if (!adapter.isLeExtendedAdvertisingSupported) {
-        return ResolvedAdvertiser.Unavailable(AdvertisingFailure.NoExtendedAdvertising)
+        return Either.Left(AdvertisingFailure.NoExtendedAdvertising)
     }
     val advertiser =
         adapter.bluetoothLeAdvertiser
-            ?: return ResolvedAdvertiser.Unavailable(AdvertisingFailure.NoAdvertiser)
-    return ResolvedAdvertiser.Ready(advertiser)
+            ?: return Either.Left(AdvertisingFailure.NoAdvertiser)
+    return Either.Right(advertiser)
 }
 
 private fun advertisingParameters(): AdvertisingSetParameters =

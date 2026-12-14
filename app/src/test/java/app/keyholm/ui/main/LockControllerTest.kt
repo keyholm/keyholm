@@ -2,8 +2,8 @@ package app.keyholm.ui.main
 
 import android.app.Application
 import app.keyholm.store.encrypted.NewPassword
-import app.keyholm.store.encrypted.PasswordOutcome
 import app.keyholm.store.encrypted.softwareStoreKeyRepository
+import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -44,7 +44,7 @@ class LockControllerTest {
     private suspend fun LockController.current(): Lock = withTimeout(TIMEOUT_MS) { state.first() }
 
     private suspend fun setPassword() {
-        assertThat(storeKeys.setPassword(NewPassword(PASSWORD.toCharArray()))).isEqualTo(PasswordOutcome.Done)
+        assertThat(storeKeys.setPassword(NewPassword(PASSWORD.toCharArray()))).isEqualTo(Either.Right(Unit))
     }
 
     @Test
@@ -136,7 +136,7 @@ class LockControllerTest {
             val controller = controller()
             assertThat(controller.current()).isEqualTo(Lock.NeedPassword)
 
-            assertThat(storeKeys.unlock(PASSWORD.toCharArray())).isEqualTo(PasswordOutcome.Done)
+            assertThat(storeKeys.unlock(PASSWORD.toCharArray())).isEqualTo(Either.Right(Unit))
             controller.passwordUnlocked()
 
             assertThat(controller.current()).isEqualTo(Lock.None)

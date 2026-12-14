@@ -26,7 +26,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import app.keyholm.Application
-import app.keyholm.store.encrypted.PasswordOutcome
+import app.keyholm.store.encrypted.PasswordFailure
 import kotlinx.coroutines.launch
 
 private const val LOCKED_TITLE = "Keyholm is locked"
@@ -34,12 +34,11 @@ private const val PASSWORD_LABEL = "Password"
 private const val PASSWORD_UNLOCK_BUTTON = "Unlock"
 private val APP_ICON_SIZE = 72.dp
 
-internal fun passwordOutcomeMessage(outcome: PasswordOutcome): String? =
-    when (outcome) {
-        PasswordOutcome.Done -> null
-        PasswordOutcome.WrongPassword -> ErrorMessages.WRONG_PASSWORD
-        PasswordOutcome.KeyLost -> ErrorMessages.STORE_KEY_LOST
-        PasswordOutcome.Failed -> ErrorMessages.PASSWORD_FAILED
+internal fun passwordFailureMessage(failure: PasswordFailure): String =
+    when (failure) {
+        PasswordFailure.WrongPassword -> ErrorMessages.WRONG_PASSWORD
+        PasswordFailure.KeyLost -> ErrorMessages.STORE_KEY_LOST
+        PasswordFailure.Failed -> ErrorMessages.PASSWORD_FAILED
     }
 
 @Composable
@@ -86,8 +85,8 @@ internal fun PasswordUnlock(
                 } finally {
                     working = false
                 }
-            error = passwordOutcomeMessage(outcome)
-            if (outcome == PasswordOutcome.Done) onUnlocked() else password.clearText()
+            error = outcome.leftOrNull()?.let(::passwordFailureMessage)
+            if (outcome.isRight()) onUnlocked() else password.clearText()
         }
     }
 

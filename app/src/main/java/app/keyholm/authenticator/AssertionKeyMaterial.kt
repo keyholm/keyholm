@@ -85,11 +85,11 @@ class AssertionKeyMaterial(
             val generation =
                 withContext(dispatcher) { keyManager.generateHmacKeyFor(record.credentialId, record.keystore.coseAlgorithm) }
             when (generation) {
-                is PasskeyKeyManager.HmacKeyGeneration.Generated -> {
-                    Either.Right(generation.securityLevel)
+                is Either.Right -> {
+                    Either.Right(generation.value.securityLevel)
                 }
 
-                PasskeyKeyManager.HmacKeyGeneration.NoSecureHardware -> {
+                is Either.Left -> {
                     log.e { "failed to generate prf key: no secure hardware" }
                     Either.Left(KeyFailure.SecureElementUnavailable.Prf)
                 }

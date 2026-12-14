@@ -9,6 +9,7 @@ import app.keyholm.store.encrypted.crypto.DekWrapper
 import app.keyholm.store.encrypted.exceptions.StoreKeyLostException
 import app.keyholm.store.encrypted.exceptions.StoreUnlockRequiredException
 import app.keyholm.store.proto.StoreKeysetProto
+import arrow.core.Either
 import com.google.common.truth.Truth.assertThat
 import com.google.crypto.tink.InsecureSecretKeyAccess
 import com.google.crypto.tink.aead.AesGcmKey
@@ -151,14 +152,14 @@ class StoreKeyRepositoryTest {
             val repo = process(hmacKey)
             val sealed = repo.aead().encrypt(PLAINTEXT, AAD)
 
-            assertThat(repo.setPassword(newPassword())).isEqualTo(PasswordOutcome.Done)
+            assertThat(repo.setPassword(newPassword())).isEqualTo(Either.Right(Unit))
             assertThat(hmacKey.keys.keys).containsExactly(StoreKeyKind.Password)
             assertThat(repo.protection.first()).isEqualTo(StoreProtection.Password)
             assertThat(repo.aead().decrypt(sealed, AAD)).isEqualTo(PLAINTEXT)
             endProcess()
 
             val next = process(hmacKey)
-            assertThat(next.unlock(PASSWORD.toCharArray())).isEqualTo(PasswordOutcome.Done)
+            assertThat(next.unlock(PASSWORD.toCharArray())).isEqualTo(Either.Right(Unit))
             assertThat(next.aead().decrypt(sealed, AAD)).isEqualTo(PLAINTEXT)
         }
 
@@ -171,7 +172,7 @@ class StoreKeyRepositoryTest {
             hmacKey.delete(StoreKeyKind.Password)
 
             val next = process(hmacKey)
-            assertThat(next.unlock(PASSWORD.toCharArray())).isEqualTo(PasswordOutcome.KeyLost)
+            assertThat(next.unlock(PASSWORD.toCharArray())).isEqualTo(Either.Left(PasswordFailure.KeyLost))
             assertThat(next.status.first()).isEqualTo(StoreStatus.Locked)
         }
 
@@ -183,7 +184,7 @@ class StoreKeyRepositoryTest {
             endProcess()
 
             val next = process(hmacKey)
-            assertThat(next.unlock("wrong".toCharArray())).isEqualTo(PasswordOutcome.WrongPassword)
+            assertThat(next.unlock("wrong".toCharArray())).isEqualTo(Either.Left(PasswordFailure.WrongPassword))
             assertThat(next.status.first()).isEqualTo(StoreStatus.Locked)
         }
 
@@ -199,7 +200,7 @@ class StoreKeyRepositoryTest {
         assertThat(result.exceptionOrNull()).isInstanceOf(StoreUnlockRequiredException::class.java)
 
         runBlocking {
-            assertThat(next.unlock(PASSWORD.toCharArray())).isEqualTo(PasswordOutcome.Done)
+            assertThat(next.unlock(PASSWORD.toCharArray())).isEqualTo(Either.Right(Unit))
             assertThat(next.status.first()).isEqualTo(StoreStatus.Open)
             next.aead()
         }
@@ -212,12 +213,12 @@ class StoreKeyRepositoryTest {
             val repo = process(hmacKey)
             val sealed = repo.aead().encrypt(PLAINTEXT, AAD)
             repo.setPassword(newPassword())
-            assertThat(repo.setPassword(newPassword("new password"))).isEqualTo(PasswordOutcome.Done)
+            assertThat(repo.setPassword(newPassword("new password"))).isEqualTo(Either.Right(Unit))
             endProcess()
 
             val next = process(hmacKey)
-            assertThat(next.unlock(PASSWORD.toCharArray())).isEqualTo(PasswordOutcome.WrongPassword)
-            assertThat(next.unlock("new password".toCharArray())).isEqualTo(PasswordOutcome.Done)
+            assertThat(next.unlock(PASSWORD.toCharArray())).isEqualTo(Either.Left(PasswordFailure.WrongPassword))
+            assertThat(next.unlock("new password".toCharArray())).isEqualTo(Either.Right(Unit))
             assertThat(next.aead().decrypt(sealed, AAD)).isEqualTo(PLAINTEXT)
         }
 
@@ -229,7 +230,7 @@ class StoreKeyRepositoryTest {
             val sealed = repo.aead().encrypt(PLAINTEXT, AAD)
             repo.setPassword(newPassword())
 
-            assertThat(repo.removePassword()).isEqualTo(PasswordOutcome.Done)
+            assertThat(repo.removePassword()).isEqualTo(Either.Right(Unit))
             assertThat(hmacKey.keys.keys).containsExactly(StoreKeyKind.Basic)
             endProcess()
 
@@ -246,7 +247,7 @@ class StoreKeyRepositoryTest {
             val repo = process(hmacKey)
             repo.aead()
 
-            assertThat(repo.removePassword()).isEqualTo(PasswordOutcome.Failed)
+            assertThat(repo.removePassword()).isEqualTo(Either.Left(PasswordFailure.Failed))
             assertThat(hmacKey.keys.keys).containsExactly(StoreKeyKind.Basic)
         }
 
@@ -265,7 +266,7 @@ class StoreKeyRepositoryTest {
 
             val next = process(hmacKey)
             if (next.protection.first() == StoreProtection.Password) {
-                assertThat(next.unlock("new password".toCharArray())).isEqualTo(PasswordOutcome.Done)
+                assertThat(next.unlock("new password".toCharArray())).isEqualTo(Either.Right(Unit))
             }
             assertThat(next.aead().decrypt(sealed, AAD)).isEqualTo(PLAINTEXT)
         }
@@ -300,7 +301,7 @@ class StoreKeyRepositoryTest {
             endProcess()
             val next = process(hmacKey)
             assertThat(next.protection.first()).isEqualTo(StoreProtection.Password)
-            assertThat(next.unlock(PASSWORD.toCharArray())).isEqualTo(PasswordOutcome.Done)
+            assertThat(next.unlock(PASSWORD.toCharArray())).isEqualTo(Either.Right(Unit))
             val rotated = next.aead()
             assertThat(rotated.decrypt(sealedAfter, AAD)).isEqualTo(PLAINTEXT)
             assertThat(runCatching { rotated.decrypt(sealedBefore, AAD) }.exceptionOrNull())

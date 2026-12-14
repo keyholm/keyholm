@@ -27,7 +27,7 @@ import app.keyholm.store.RecordLifecycle
 import app.keyholm.ui.common.CryptoPrompt
 import app.keyholm.ui.common.ErrorMessages
 import app.keyholm.ui.common.PrfPrompt
-import app.keyholm.ui.common.PromptResult
+import app.keyholm.ui.common.PromptFailure
 import app.keyholm.ui.common.prfPromptContent
 import app.keyholm.ui.common.requesterLabel
 import app.keyholm.util.logger
@@ -209,32 +209,31 @@ internal class RegistrationCeremony(
         material: KeyMaterial,
         pending: PendingRegistration,
         record: PasskeyRecord,
-    ): AttestationObject? =
-        when (val promptResult = promptForRegistration(registration, material)) {
-            is PromptResult.Success -> {
-                signAndPersist(pending, record, promptResult.crypto)
-            }
+    ): AttestationObject? {
+        val crypto =
+            promptForRegistration(registration, material).getOrElse { failure ->
+                when (failure) {
+                    PromptFailure.Canceled -> {
+                        activity.cancelCreateCredential()
+                    }
 
-            PromptResult.Canceled -> {
-                activity.cancelCreateCredential()
-                null
-            }
+                    PromptFailure.Interrupted -> {
+                        activity.failCreateCredential(CreateCredentialInterruptedException())
+                    }
 
-            PromptResult.Interrupted -> {
-                activity.failCreateCredential(CreateCredentialInterruptedException())
-                null
+                    PromptFailure.Failed, PromptFailure.NoCryptoObject -> {
+                        activity.failCreateCredential(CreateCredentialUnknownException())
+                    }
+                }
+                return null
             }
-
-            PromptResult.Failed, PromptResult.NoCryptoObject -> {
-                activity.failCreateCredential(CreateCredentialUnknownException())
-                null
-            }
-        }
+        return signAndPersist(pending, record, crypto)
+    }
 
     private suspend fun promptForRegistration(
         registration: RegistrationContext,
         material: KeyMaterial,
-    ): PromptResult =
+    ): Either<PromptFailure, BiometricPrompt.CryptoObject> =
         cryptoPrompt.authenticate(
             title = "Create passkey",
             cryptoObject = BiometricPrompt.CryptoObject(material.signature),

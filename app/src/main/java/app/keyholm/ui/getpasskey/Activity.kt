@@ -34,7 +34,7 @@ import app.keyholm.ui.common.CryptoPrompt
 import app.keyholm.ui.common.ErrorMessages
 import app.keyholm.ui.common.PasswordSheet
 import app.keyholm.ui.common.PrfPrompt
-import app.keyholm.ui.common.PromptResult
+import app.keyholm.ui.common.PromptFailure
 import app.keyholm.ui.common.appLabel
 import app.keyholm.ui.common.message
 import app.keyholm.ui.common.prfPromptContent
@@ -50,6 +50,7 @@ import app.keyholm.webauthn.PrfExtension
 import app.keyholm.webauthn.SigningInput
 import app.keyholm.webauthn.TrustPolicy
 import arrow.core.Either
+import arrow.core.getOrElse
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -89,40 +90,34 @@ private sealed interface SingleTap {
     }
 }
 
-internal sealed interface SignInResult {
-    data class Ready(
-        val context: SignInContext,
-    ) : SignInResult
-
-    sealed interface Failed : SignInResult {
-        val toastMessage: String?
-    }
+internal sealed interface SignInFailure {
+    val toastMessage: String?
 
     data class Internal(
         override val toastMessage: String? = null,
-    ) : Failed
+    ) : SignInFailure
 
     data class MalformedRequest(
         val detail: String,
-    ) : Failed {
+    ) : SignInFailure {
         override val toastMessage = ErrorMessages.MALFORMED_REQUEST
     }
 
     data class NoCredential(
         override val toastMessage: String? = null,
-    ) : Failed
+    ) : SignInFailure
 
     data class Interrupted(
         override val toastMessage: String? = null,
-    ) : Failed
+    ) : SignInFailure
 }
 
-private fun SignInResult.Failed.toException(): GetCredentialException =
+private fun SignInFailure.toException(): GetCredentialException =
     when (this) {
-        is SignInResult.Internal -> GetCredentialUnknownException()
-        is SignInResult.MalformedRequest -> GetPublicKeyCredentialDomException(EncodingError(), detail)
-        is SignInResult.NoCredential -> NoCredentialException()
-        is SignInResult.Interrupted -> GetCredentialInterruptedException()
+        is SignInFailure.Internal -> GetCredentialUnknownException()
+        is SignInFailure.MalformedRequest -> GetPublicKeyCredentialDomException(EncodingError(), detail)
+        is SignInFailure.NoCredential -> NoCredentialException()
+        is SignInFailure.Interrupted -> GetCredentialInterruptedException()
     }
 
 class Activity internal constructor(
@@ -201,16 +196,15 @@ class Activity internal constructor(
         // We reuse the single tap pending signature if possible, even though we may need to
         // reprompt.
         val signIn =
-            when (val result = requestResolver.prepareSignIn(providerRequest, singleTap.signature, policy)) {
-                is SignInResult.Ready -> result.context
-                is SignInResult.Failed -> return failGetCredential(result.toException(), result.toastMessage)
+            requestResolver.prepareSignIn(providerRequest, singleTap.signature, policy).getOrElse {
+                return failGetCredential(it.toException(), it.toastMessage)
             }
 
         val promptResult =
             when (singleTap) {
                 // Reuse the single tap signature if we have it was successful
                 is SingleTap.Proceeding.Authorized -> {
-                    PromptResult.Success(BiometricPrompt.CryptoObject(singleTap.signature))
+                    Either.Right(BiometricPrompt.CryptoObject(singleTap.signature))
                 }
 
                 // Reprompt if there was no single tap or we otherwise need to
@@ -229,27 +223,28 @@ class Activity internal constructor(
                 }
             }
 
-        when (promptResult) {
-            is PromptResult.Success -> {
-                finishSignIn(signIn, promptResult.crypto)
-            }
+        val crypto =
+            promptResult.getOrElse { failure ->
+                when (failure) {
+                    PromptFailure.NoCryptoObject -> {
+                        failGetCredential(GetCredentialUnknownException(), ErrorMessages.GET_NO_SIGNATURE)
+                    }
 
-            PromptResult.NoCryptoObject -> {
-                failGetCredential(GetCredentialUnknownException(), ErrorMessages.GET_NO_SIGNATURE)
-            }
+                    PromptFailure.Canceled -> {
+                        cancelGetCredential()
+                    }
 
-            PromptResult.Canceled -> {
-                cancelGetCredential()
-            }
+                    PromptFailure.Interrupted -> {
+                        failGetCredential(GetCredentialInterruptedException())
+                    }
 
-            PromptResult.Interrupted -> {
-                failGetCredential(GetCredentialInterruptedException())
+                    PromptFailure.Failed -> {
+                        failGetCredential(GetCredentialUnknownException())
+                    }
+                }
+                return
             }
-
-            PromptResult.Failed -> {
-                failGetCredential(GetCredentialUnknownException())
-            }
-        }
+        finishSignIn(signIn, crypto)
     }
 
     private fun resolveSingleTap(providerRequest: ProviderGetCredentialRequest?): SingleTap {
@@ -295,7 +290,7 @@ class Activity internal constructor(
                     }
                 } catch (e: GeneralSecurityException) {
                     log.e(e) { "signing failed" }
-                    Either.Left(SignInFailure(ErrorMessages.SIGN_FAILED_GET))
+                    Either.Left(KeyAccessFailure(ErrorMessages.SIGN_FAILED_GET))
                 }
         ) {
             is Either.Left -> {

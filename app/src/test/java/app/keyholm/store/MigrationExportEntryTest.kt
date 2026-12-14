@@ -3,6 +3,7 @@ package app.keyholm.store
 import android.net.Uri
 import app.keyholm.ctap.RpId
 import app.keyholm.util.B64
+import arrow.core.Either
 import co.touchlab.kermit.Logger
 import com.google.common.truth.Truth.assertThat
 import com.upokecenter.cbor.CBORObject
@@ -19,29 +20,29 @@ class MigrationExportEntryTest {
     @Test
     fun `migrationImportEntries rejects a non-keyholm scheme`() {
         assertThat(migrationImportEntries(log, Uri.parse("https://migrate?d=AA")))
-            .isEqualTo(MigrationImport.NotAMigrationLink)
+            .isEqualTo(Either.Left(MigrationImportFailure.NotAMigrationLink))
     }
 
     @Test
     fun `migrationImportEntries rejects the wrong host`() {
         assertThat(migrationImportEntries(log, Uri.parse("keyholm://export?d=AA")))
-            .isEqualTo(MigrationImport.NotAMigrationLink)
+            .isEqualTo(Either.Left(MigrationImportFailure.NotAMigrationLink))
     }
 
     @Test
     fun `migrationImportEntries rejects a missing d parameter`() {
-        assertThat(migrationImportEntries(log, Uri.parse("keyholm://migrate"))).isEqualTo(MigrationImport.Malformed)
+        assertThat(migrationImportEntries(log, Uri.parse("keyholm://migrate"))).isEqualTo(Either.Left(MigrationImportFailure.Malformed))
     }
 
     @Test
     fun `migrationImportEntries rejects a malformed base64 d parameter`() {
-        assertThat(migrationImportEntries(log, migrateUri("A"))).isEqualTo(MigrationImport.Malformed)
+        assertThat(migrationImportEntries(log, migrateUri("A"))).isEqualTo(Either.Left(MigrationImportFailure.Malformed))
     }
 
     @Test
     fun `migrationImportEntries rejects valid base64 that is not CBOR`() {
         assertThat(migrationImportEntries(log, migrateUri(B64.enc(byteArrayOf(0xff.toByte())))))
-            .isEqualTo(MigrationImport.Malformed)
+            .isEqualTo(Either.Left(MigrationImportFailure.Malformed))
     }
 
     @Test
@@ -49,7 +50,7 @@ class MigrationExportEntryTest {
         val cbor = CBORObject.NewMap().Add("rpId", "example.com")
 
         assertThat(migrationImportEntries(log, migrateUri(B64.enc(cbor.EncodeToBytes()))))
-            .isEqualTo(MigrationImport.Malformed)
+            .isEqualTo(Either.Left(MigrationImportFailure.Malformed))
     }
 
     @Test
@@ -57,7 +58,7 @@ class MigrationExportEntryTest {
         val cbor = CBORObject.NewArray().Add("just a string")
 
         assertThat(migrationImportEntries(log, migrateUri(B64.enc(cbor.EncodeToBytes()))))
-            .isEqualTo(MigrationImport.Malformed)
+            .isEqualTo(Either.Left(MigrationImportFailure.Malformed))
     }
 
     @Test
@@ -65,7 +66,7 @@ class MigrationExportEntryTest {
         val cbor = CBORObject.NewArray().Add(CBORObject.NewArray().Add("example.com").Add("alice"))
 
         assertThat(migrationImportEntries(log, migrateUri(B64.enc(cbor.EncodeToBytes()))))
-            .isEqualTo(MigrationImport.Malformed)
+            .isEqualTo(Either.Left(MigrationImportFailure.Malformed))
     }
 
     @Test
@@ -73,7 +74,7 @@ class MigrationExportEntryTest {
         val cbor = CBORObject.NewArray()
 
         assertThat(migrationImportEntries(log, migrateUri(B64.enc(cbor.EncodeToBytes()))))
-            .isEqualTo(MigrationImport.Malformed)
+            .isEqualTo(Either.Left(MigrationImportFailure.Malformed))
     }
 
     @Test
@@ -90,6 +91,6 @@ class MigrationExportEntryTest {
             )
 
         assertThat(migrationImportEntries(log, Uri.parse(migrationExportUri(entries))))
-            .isEqualTo(MigrationImport.Entries(entries))
+            .isEqualTo(Either.Right(entries))
     }
 }

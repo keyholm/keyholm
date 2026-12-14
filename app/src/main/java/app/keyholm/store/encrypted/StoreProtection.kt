@@ -12,12 +12,10 @@ class NewPassword(
     val chars: CharArray,
 )
 
-sealed interface PasswordOutcome {
-    data object Done : PasswordOutcome
+sealed interface PasswordFailure {
+    data object WrongPassword : PasswordFailure
 
-    data object WrongPassword : PasswordOutcome
+    data object KeyLost : PasswordFailure
 
-    data object KeyLost : PasswordOutcome
-
-    data object Failed : PasswordOutcome
+    data object Failed : PasswordFailure
 }

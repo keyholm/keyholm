@@ -3,13 +3,13 @@ package app.keyholm.store.encrypted.crypto
 import android.security.KeyStoreException
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.UserNotAuthenticatedException
-import app.keyholm.keystore.StoreHmac
 import app.keyholm.keystore.StoreHmacKeyManager
 import app.keyholm.keystore.StoreKeyKind
 import app.keyholm.store.encrypted.exceptions.StoreKeyLostException
 import app.keyholm.store.encrypted.exceptions.StoreKeyUnavailableException
 import app.keyholm.store.encrypted.exceptions.StoreLockedException
 import app.keyholm.util.logger
+import arrow.core.getOrElse
 import com.google.crypto.tink.KeysetHandle
 import com.google.crypto.tink.TinkProtoKeysetFormat
 import com.google.crypto.tink.aead.AeadConfig2026
@@ -55,9 +55,8 @@ internal class DekWrapper(
         withContext(dispatcher) {
             try {
                 val hmac =
-                    when (val result = hmacKey.hmac(kind)) {
-                        is StoreHmac.Available -> result.mac
-                        StoreHmac.KeyNotFound -> throw StoreKeyLostException(IllegalStateException("the store key doesn't exist"))
+                    hmacKey.hmac(kind).getOrElse {
+                        throw StoreKeyLostException(IllegalStateException("the store key doesn't exist"))
                     }
                 hmac.update(
                     when (kind) {

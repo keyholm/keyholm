@@ -14,12 +14,12 @@ import arrow.core.raise.either
 import kotlinx.coroutines.CoroutineDispatcher
 import java.security.Signature
 
-internal data class SignInFailure(
+internal data class KeyAccessFailure(
     val toastMessage: String?,
 )
 
-private fun <T> Either<KeyFailure, T>.orSignInFailure(): Either<SignInFailure, T> =
-    mapLeft { SignInFailure(it.message(ErrorMessages.SECURITY_ERROR_GET)) }
+private fun <T> Either<KeyFailure, T>.orKeyAccessFailure(): Either<KeyAccessFailure, T> =
+    mapLeft { KeyAccessFailure(it.message(ErrorMessages.SECURITY_ERROR_GET)) }
 
 internal class SignInKeyMaterial(
     private val passkeyRepo: PasskeyRepository,
@@ -28,9 +28,9 @@ internal class SignInKeyMaterial(
     val keys = AssertionKeyMaterial(passkeyRepo, dispatcher)
     private val log = logger()
 
-    suspend fun signFor(record: PasskeyRecord): Either<SignInFailure, Signature> = keys.signatureFor(record).orSignInFailure()
+    suspend fun signFor(record: PasskeyRecord): Either<KeyAccessFailure, Signature> = keys.signatureFor(record).orKeyAccessFailure()
 
-    suspend fun setUpPrf(record: PasskeyRecord): Either<SignInFailure, PasskeyRecord> =
+    suspend fun setUpPrf(record: PasskeyRecord): Either<KeyAccessFailure, PasskeyRecord> =
         either {
             val securityLevel =
                 keys.generatePrfKey(record).getOrElse { failure ->
@@ -39,22 +39,22 @@ internal class SignInKeyMaterial(
                             is KeyFailure.SecureElementUnavailable -> failure.message(ErrorMessages.PRF_SETUP_FAILED)
                             else -> ErrorMessages.PRF_SETUP_FAILED
                         }
-                    raise(SignInFailure(message))
+                    raise(KeyAccessFailure(message))
                 }
             val updated = record.copy(keystore = record.keystore.copy(prfSecurityLevel = securityLevel))
-            updateRecord(updated).mapLeft { SignInFailure(ErrorMessages.PRF_SETUP_FAILED) }.bind()
+            updateRecord(updated).mapLeft { KeyAccessFailure(ErrorMessages.PRF_SETUP_FAILED) }.bind()
             updated
         }
 
-    suspend fun authenticatorsFor(record: PasskeyRecord): Either<SignInFailure, AuthenticatorPolicy> =
-        keys.authenticatorsFor(record).orSignInFailure()
+    suspend fun authenticatorsFor(record: PasskeyRecord): Either<KeyAccessFailure, AuthenticatorPolicy> =
+        keys.authenticatorsFor(record).orKeyAccessFailure()
 
-    suspend fun updateRecord(record: PasskeyRecord): Either<SignInFailure, Unit> =
+    suspend fun updateRecord(record: PasskeyRecord): Either<KeyAccessFailure, Unit> =
         passkeyRepo.update(record).fold(
             onSuccess = { Either.Right(Unit) },
             onFailure = {
                 log.e(it) { "updateRecord failed" }
-                Either.Left(SignInFailure(ErrorMessages.UPDATE_FAILED))
+                Either.Left(KeyAccessFailure(ErrorMessages.UPDATE_FAILED))
             },
         )
 }

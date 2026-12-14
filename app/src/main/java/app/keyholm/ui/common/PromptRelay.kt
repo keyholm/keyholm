@@ -3,6 +3,7 @@ package app.keyholm.ui.common
 import androidx.biometric.AuthenticationRequest
 import androidx.biometric.BiometricPrompt
 import app.keyholm.keystore.AuthenticatorPolicy
+import arrow.core.Either
 import kotlinx.coroutines.flow.StateFlow
 
 class PromptRequest(
@@ -19,8 +20,8 @@ class ConfirmRequest(
 )
 
 class PromptRelay : CryptoAuthenticator {
-    private val relay = Relay<PromptRequest, PromptResult>()
-    val pending: StateFlow<PendingRequest<PromptRequest, PromptResult>?> = relay.pending
+    private val relay = Relay<PromptRequest, Either<PromptFailure, BiometricPrompt.CryptoObject>>()
+    val pending: StateFlow<PendingRequest<PromptRequest, Either<PromptFailure, BiometricPrompt.CryptoObject>>?> = relay.pending
     private val confirmRelay = Relay<ConfirmRequest, Boolean>()
     val confirmations: StateFlow<PendingRequest<ConfirmRequest, Boolean>?> = confirmRelay.pending
 
@@ -29,7 +30,7 @@ class PromptRelay : CryptoAuthenticator {
         cryptoObject: BiometricPrompt.CryptoObject,
         allowedAuthenticators: AuthenticatorPolicy,
         content: AuthenticationRequest.BodyContent,
-    ): PromptResult = relay.ask(PromptRequest(title, cryptoObject, allowedAuthenticators, content))
+    ): Either<PromptFailure, BiometricPrompt.CryptoObject> = relay.ask(PromptRequest(title, cryptoObject, allowedAuthenticators, content))
 
     suspend fun confirm(
         title: String,

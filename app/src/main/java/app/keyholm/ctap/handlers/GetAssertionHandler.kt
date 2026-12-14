@@ -18,7 +18,6 @@ import app.keyholm.store.PasskeyRecord
 import app.keyholm.store.PasskeyRepository
 import app.keyholm.store.readStore
 import app.keyholm.store.writeStore
-import app.keyholm.ui.common.PromptResult
 import app.keyholm.ui.common.promptContent
 import app.keyholm.ui.pxp.AccountChoicePrompt
 import app.keyholm.ui.pxp.AccountChooser
@@ -123,7 +122,7 @@ internal class GetAssertionHandler(
                         preferRpName = settings.preferRpName,
                     ),
             )
-        val crypto = (result as? PromptResult.Success)?.crypto
+        val crypto = result.getOrNull()
         if (crypto == null) {
             log.w { "the assertion was not authorised" }
             return Ctap2Response(Ctap2Status.OPERATION_DENIED)

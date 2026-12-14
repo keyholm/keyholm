@@ -4,7 +4,7 @@ import android.content.Context
 import androidx.biometric.BiometricPrompt
 import app.keyholm.authenticator.AlgorithmNegotiation
 import app.keyholm.authenticator.AssertionKeyMaterial
-import app.keyholm.authenticator.CredentialKeyCreation
+import app.keyholm.authenticator.CredentialKeyCreationFailure
 import app.keyholm.authenticator.CredentialKeyMaterial
 import app.keyholm.authenticator.CredentialKeys
 import app.keyholm.authenticator.availableFamilies
@@ -29,8 +29,6 @@ import app.keyholm.store.anyExcluded
 import app.keyholm.store.encrypted.StoreKeyRepository
 import app.keyholm.store.encrypted.StoreStatus
 import app.keyholm.store.readStore
-import app.keyholm.ui.common.AuthenticatorsResolution
-import app.keyholm.ui.common.PromptResult
 import app.keyholm.ui.common.resolveCreateAuthenticators
 import app.keyholm.ui.createpasskey.CreationChoice
 import app.keyholm.ui.createpasskey.CreationOptionsChooser
@@ -43,6 +41,9 @@ import app.keyholm.ui.createpasskey.registrationPromptContent
 import app.keyholm.ui.pxp.CtapUi
 import app.keyholm.util.logger
 import arrow.core.Either
+import arrow.core.getOrElse
+import arrow.core.raise.ensureNotNull
+import arrow.core.recover
 import com.google.protobuf.ByteString
 import com.upokecenter.cbor.CBORObject
 import kotlinx.coroutines.CoroutineDispatcher
@@ -96,15 +97,9 @@ internal class MakeCredentialHandler(
 
     private suspend fun handle(request: MakeCredentialRequest): Ctap2Response {
         val authenticators =
-            when (val resolution = resolveCreateAuthenticators(context, settings.createAuthenticators)) {
-                is AuthenticatorsResolution.Unavailable -> {
-                    log.w { resolution.message }
-                    return Ctap2Response(Ctap2Status.OPERATION_DENIED)
-                }
-
-                is AuthenticatorsResolution.Ready -> {
-                    resolution.value
-                }
+            resolveCreateAuthenticators(context, settings.createAuthenticators).getOrElse {
+                log.w { it.message }
+                return Ctap2Response(Ctap2Status.OPERATION_DENIED)
             }
         val algorithms = offeredAlgorithms(request.algorithms)
         if (algorithms.isEmpty()) return Ctap2Response(Ctap2Status.UNSUPPORTED_ALGORITHM)
@@ -172,8 +167,8 @@ internal class MakeCredentialHandler(
         authenticators: AuthenticatorPolicy,
     ): Either<Ctap2Status, PendingCredential> {
         val credentialId = CredentialId.of(ByteArray(CREDENTIAL_ID_BYTES).also(SecureRandom()::nextBytes))
-        val created =
-            keys.create(
+        return keys
+            .create(
                 PasskeyKeyManager.CredentialKeyRequest(
                     credentialId = credentialId,
                     attestationChallenge = request.clientDataHash,
@@ -183,36 +178,35 @@ internal class MakeCredentialHandler(
                     includeDeviceProperties = choice.includeDeviceProperties,
                 ),
                 prfRequested = request.info.prfRequested,
-            )
-        return when (created) {
-            is CredentialKeyCreation.Created -> {
-                Either.Right(pendingCredential(request, credentialId, choice, created.keys, authenticators))
-            }
+            ).map { pendingCredential(request, credentialId, choice, it, authenticators) }
+            .recover { failure ->
+                when (failure) {
+                    CredentialKeyCreationFailure.DevicePropertiesUnavailable -> {
+                        log.w { "device properties attestation is unavailable" }
+                        val retry =
+                            options.copy(
+                                attestation = OptionChoice.Ask(initial = choice.includeAttestation),
+                                identity =
+                                    if (options.identity is OptionChoice.Ask) {
+                                        OptionChoice.Ask(initial = choice.identifyAsKeyholm)
+                                    } else {
+                                        options.identity
+                                    },
+                                devicePropertiesAvailable = false,
+                            )
+                        val retryChoice =
+                            ensureNotNull(chooseCreationOptions.chooseIfNeeded(retry)) {
+                                Ctap2Status.OPERATION_DENIED
+                            }
+                        create(request, retry, retryChoice, authenticators).bind()
+                    }
 
-            CredentialKeyCreation.DevicePropertiesUnavailable -> {
-                log.w { "device properties attestation is unavailable" }
-                val retry =
-                    options.copy(
-                        attestation = OptionChoice.Ask(initial = choice.includeAttestation),
-                        identity =
-                            if (options.identity is OptionChoice.Ask) {
-                                OptionChoice.Ask(initial = choice.identifyAsKeyholm)
-                            } else {
-                                options.identity
-                            },
-                        devicePropertiesAvailable = false,
-                    )
-                val retryChoice =
-                    chooseCreationOptions.chooseIfNeeded(retry)
-                        ?: return Either.Left(Ctap2Status.OPERATION_DENIED)
-                create(request, retry, retryChoice, authenticators)
+                    is CredentialKeyCreationFailure.Failed -> {
+                        ui.report(CtapNotice.Creating(failure.failure))
+                        raise(Ctap2Status.OTHER)
+                    }
+                }
             }
-
-            is CredentialKeyCreation.Failed -> {
-                ui.report(CtapNotice.Creating(created.failure))
-                Either.Left(Ctap2Status.OTHER)
-            }
-        }
     }
 
     private suspend fun authorize(
@@ -233,7 +227,7 @@ internal class MakeCredentialHandler(
                         settings.preferRpName,
                     ),
             )
-        val signature = (result as? PromptResult.Success)?.crypto?.signature
+        val signature = result.getOrNull()?.signature
         return if (signature == null) {
             log.w { "the credential was not authorised" }
             Either.Left(Ctap2Status.OPERATION_DENIED)

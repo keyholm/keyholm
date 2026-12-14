@@ -10,6 +10,7 @@ import app.keyholm.ctap.ClientDataHash
 import app.keyholm.ctap.CredentialId
 import app.keyholm.ctap.WebAuthnAlgorithm
 import app.keyholm.util.logger
+import arrow.core.Either
 import java.security.InvalidAlgorithmParameterException
 import java.security.Key
 import java.security.KeyFactory
@@ -34,14 +35,10 @@ class PasskeyKeyManager {
         val securityLevel: KeySecurityLevel,
     )
 
-    sealed interface CredentialKeyGeneration {
-        data class Generated(
-            val credential: GeneratedCredential,
-        ) : CredentialKeyGeneration
+    sealed interface CredentialKeyGenerationFailure {
+        data object DevicePropertiesUnavailable : CredentialKeyGenerationFailure
 
-        data object DevicePropertiesUnavailable : CredentialKeyGeneration
-
-        data object NoSecureHardware : CredentialKeyGeneration
+        data object NoSecureHardware : CredentialKeyGenerationFailure
     }
 
     data class CredentialKeyRequest(
@@ -53,24 +50,22 @@ class PasskeyKeyManager {
         val includeDeviceProperties: Boolean,
     )
 
-    sealed interface HmacKeyGeneration {
-        data class Generated(
-            val key: SecretKey,
-            val securityLevel: KeySecurityLevel,
-        ) : HmacKeyGeneration
+    data class GeneratedHmacKey(
+        val key: SecretKey,
+        val securityLevel: KeySecurityLevel,
+    )
 
-        data object NoSecureHardware : HmacKeyGeneration
-    }
+    data object NoSecureHardware
 
     private val log = logger()
     private val keyStore: KeyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
 
-    fun generateCredentialKey(request: CredentialKeyRequest): CredentialKeyGeneration {
+    fun generateCredentialKey(request: CredentialKeyRequest): Either<CredentialKeyGenerationFailure, GeneratedCredential> {
         val alias = alias(request.credentialId)
         val algorithm = request.algorithm
         val keyAlgorithm = keyAlgorithmFor(algorithm)
 
-        fun generate(strongBox: Boolean): CredentialKeyGeneration =
+        fun generate(strongBox: Boolean): Either<CredentialKeyGenerationFailure, GeneratedCredential> =
             try {
                 generateAndValidate(
                     keyStore,
@@ -81,13 +76,13 @@ class PasskeyKeyManager {
                 )
             } catch (e: ProviderException) {
                 if ((e.cause as? KeyStoreException)?.numericErrorCode == KeyStoreException.ERROR_ID_ATTESTATION_FAILURE) {
-                    CredentialKeyGeneration.DevicePropertiesUnavailable
+                    Either.Left(CredentialKeyGenerationFailure.DevicePropertiesUnavailable)
                 } else {
                     throw e
                 }
             }
 
-        fun fallbackFromStrongBox(e: Exception): CredentialKeyGeneration {
+        fun fallbackFromStrongBox(e: Exception): Either<CredentialKeyGenerationFailure, GeneratedCredential> {
             log.w(e) { "StrongBox can't generate ${algorithm.displayName} keys, falling back to the TEE" }
             deleteKeys(request.credentialId)
             return generate(strongBox = false)
@@ -109,7 +104,7 @@ class PasskeyKeyManager {
         credentialId: CredentialId,
         authenticatorTypes: AuthenticatorPolicy,
         invalidateOnBiometricEnrollment: Boolean,
-    ): HmacKeyGeneration {
+    ): Either<NoSecureHardware, GeneratedHmacKey> {
         val alias = hmacAlias(credentialId)
 
         fun generate(strongBox: Boolean): SecretKey {
@@ -137,15 +132,15 @@ class PasskeyKeyManager {
         val securityLevel = KeySecurityLevel.ofKeyInfo(hmacKeyInfo(key))
         if (securityLevel == null) {
             if (keyStore.containsAlias(alias)) keyStore.deleteEntry(alias)
-            return HmacKeyGeneration.NoSecureHardware
+            return Either.Left(NoSecureHardware)
         }
-        return HmacKeyGeneration.Generated(key, securityLevel)
+        return Either.Right(GeneratedHmacKey(key, securityLevel))
     }
 
     fun generateHmacKeyFor(
         credentialId: CredentialId,
         algorithm: WebAuthnAlgorithm,
-    ): HmacKeyGeneration {
+    ): Either<NoSecureHardware, GeneratedHmacKey> {
         val credentialKey = credentialKeyInfo(keyFor<PrivateKey>(alias(credentialId)), algorithm)
         return generateHmacKey(credentialId, policyFromKeyInfo(credentialKey), credentialKey.isInvalidatedByBiometricEnrollment)
     }
@@ -253,7 +248,7 @@ class PasskeyKeyManager {
             alias: String,
             algorithm: WebAuthnAlgorithm,
             spec: KeyGenParameterSpec,
-        ): CredentialKeyGeneration {
+        ): Either<CredentialKeyGenerationFailure, GeneratedCredential> {
             val generator = KeyPairGenerator.getInstance(keyAlgorithm, ANDROID_KEYSTORE)
             generator.initialize(spec)
             val keyPair = generator.generateKeyPair()
@@ -261,12 +256,12 @@ class PasskeyKeyManager {
             val securityLevel = KeySecurityLevel.ofKeyInfo(credentialKeyInfo(keyPair.private, algorithm))
             if (securityLevel == null) {
                 if (keyStore.containsAlias(alias)) keyStore.deleteEntry(alias)
-                return CredentialKeyGeneration.NoSecureHardware
+                return Either.Left(CredentialKeyGenerationFailure.NoSecureHardware)
             }
 
             val chain = keyStore.getCertificateChain(alias)?.map { it.encoded }.orEmpty()
             val publicKey = keyStore.getCertificate(alias)?.publicKey ?: keyPair.public
-            return CredentialKeyGeneration.Generated(GeneratedCredential(publicKey, chain, algorithm, securityLevel))
+            return Either.Right(GeneratedCredential(publicKey, chain, algorithm, securityLevel))
         }
 
         private fun policyFromKeyInfo(keyInfo: KeyInfo): AuthenticatorPolicy =

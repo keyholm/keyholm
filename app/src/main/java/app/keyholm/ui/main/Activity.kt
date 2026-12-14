@@ -47,7 +47,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import app.keyholm.ctap.CredentialId
 import app.keyholm.store.MigrationExportEntry
-import app.keyholm.store.MigrationImport
+import app.keyholm.store.MigrationImportFailure
 import app.keyholm.store.migrationImportEntries
 import app.keyholm.store.migrationImportResultMessage
 import app.keyholm.ui.common.CryptoPrompt
@@ -58,6 +58,8 @@ import app.keyholm.ui.main.settings.ExceptionsScreen
 import app.keyholm.ui.main.settings.SettingsScreen
 import app.keyholm.ui.theme.KeyholmTheme
 import app.keyholm.util.logger
+import arrow.core.Either
+import arrow.core.getOrElse
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
@@ -271,25 +273,21 @@ class Activity : FragmentActivity() {
         setRecentsScreenshotEnabled(false)
         enableEdgeToEdge()
         val importEntries =
-            when (
-                val import =
-                    intent?.data?.let { migrationImportEntries(log, it) } ?: MigrationImport.NotAMigrationLink
-            ) {
-                is MigrationImport.Entries -> {
-                    import.entries
-                }
+            (intent?.data?.let { migrationImportEntries(log, it) } ?: Either.Left(MigrationImportFailure.NotAMigrationLink))
+                .getOrElse { failure ->
+                    when (failure) {
+                        MigrationImportFailure.NotAMigrationLink -> {
+                            emptyList()
+                        }
 
-                MigrationImport.NotAMigrationLink -> {
-                    emptyList()
+                        MigrationImportFailure.Malformed -> {
+                            log.e { "the migration deep link is malformed" }
+                            Toast.makeText(this, ErrorMessages.MIGRATION_LINK_MALFORMED, Toast.LENGTH_LONG).show()
+                            finish()
+                            return
+                        }
+                    }
                 }
-
-                MigrationImport.Malformed -> {
-                    log.e { "the migration deep link is malformed" }
-                    Toast.makeText(this, ErrorMessages.MIGRATION_LINK_MALFORMED, Toast.LENGTH_LONG).show()
-                    finish()
-                    return
-                }
-            }
         setContent {
             KeyholmTheme {
                 MainContent(importEntries)

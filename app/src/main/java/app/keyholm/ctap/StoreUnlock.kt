@@ -5,12 +5,12 @@ import androidx.biometric.AuthenticationRequest
 import app.keyholm.keystore.AuthenticatorPolicy
 import app.keyholm.settings.Settings
 import app.keyholm.settings.UnlockRequirement
-import app.keyholm.ui.common.AuthenticatorsResolution
 import app.keyholm.ui.common.UNLOCK_PASSKEYS_DESCRIPTION
 import app.keyholm.ui.common.UNLOCK_PASSKEYS_TITLE
 import app.keyholm.ui.common.resolveCreateAuthenticators
 import app.keyholm.ui.pxp.CtapUi
 import app.keyholm.util.logger
+import arrow.core.Either
 
 internal class StoreUnlock(
     private val context: Context,
@@ -28,12 +28,12 @@ internal class StoreUnlock(
 
     private suspend fun unlock(): Boolean =
         when (val resolution = resolveCreateAuthenticators(context, AuthenticatorPolicy.Either)) {
-            is AuthenticatorsResolution.Unavailable -> {
-                log.w { resolution.message }
+            is Either.Left -> {
+                log.w { resolution.value.message }
                 false
             }
 
-            is AuthenticatorsResolution.Ready -> {
+            is Either.Right -> {
                 ui.prompts.confirm(
                     title = UNLOCK_PASSKEYS_TITLE,
                     allowedAuthenticators = resolution.value,

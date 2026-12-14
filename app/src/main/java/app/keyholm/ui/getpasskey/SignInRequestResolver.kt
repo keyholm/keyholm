@@ -21,13 +21,16 @@ import app.keyholm.webauthn.PackageName
 import app.keyholm.webauthn.PrfExtension
 import app.keyholm.webauthn.RequestOptions
 import app.keyholm.webauthn.SigningInput
-import app.keyholm.webauthn.TrustDecision
+import app.keyholm.webauthn.TrustDenial
 import app.keyholm.webauthn.TrustPolicy
 import app.keyholm.webauthn.WebAuthn
 import app.keyholm.webauthn.parseRequestOptionsOrLog
 import app.keyholm.webauthn.resolveTrustDecision
 import arrow.core.Either
+import arrow.core.getOrElse
 import arrow.core.raise.either
+import arrow.core.raise.ensure
+import arrow.core.raise.ensureNotNull
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.first
 import java.security.Signature
@@ -46,50 +49,44 @@ internal class SignInRequestResolver(
         providerRequest: ProviderGetCredentialRequest?,
         existingSignature: Signature?,
         policy: TrustPolicy,
-    ): SignInResult {
-        val option =
-            providerRequest
-                ?.credentialOptions
-                ?.filterIsInstance<GetPublicKeyCredentialOption>()
-                ?.firstOrNull()
-        if (providerRequest == null || option == null) return SignInResult.Internal()
+    ): Either<SignInFailure, SignInContext> =
+        either {
+            val option =
+                providerRequest
+                    ?.credentialOptions
+                    ?.filterIsInstance<GetPublicKeyCredentialOption>()
+                    ?.firstOrNull()
+            ensure(providerRequest != null && option != null) { SignInFailure.Internal() }
 
-        val records =
-            readStore { passkeyRepo.activePasskeys.first() }
-                ?: return SignInResult.Interrupted(ErrorMessages.LOOKUP_FAILED)
+            val records =
+                readStore { passkeyRepo.activePasskeys.first() }
+                    ?: raise(SignInFailure.Interrupted(ErrorMessages.LOOKUP_FAILED))
 
-        val record = records.firstOrNull { it.credentialId == intent.credentialId() }
-        if (record == null) return SignInResult.NoCredential()
+            val record = ensureNotNull(records.firstOrNull { it.credentialId == intent.credentialId() }) { SignInFailure.NoCredential() }
 
-        val request = parseRequestOptionsOrLog(option.requestJson, log)
-        if (request == null) return SignInResult.MalformedRequest("requestJson is not valid request options")
+            val request =
+                ensureNotNull(parseRequestOptionsOrLog(option.requestJson, log)) {
+                    SignInFailure.MalformedRequest("requestJson is not valid request options")
+                }
 
-        val rpId = record.rp.id
-        if (RpId(request.rpId) != rpId) return logRpIdMismatch(request.rpId, rpId)
+            val rpId = record.rp.id
+            ensure(RpId(request.rpId) == rpId) { logRpIdMismatch(request.rpId, rpId) }
 
-        val caller =
-            when (
-                val decision =
-                    context.resolveTrustDecision(
+            val caller =
+                context
+                    .resolveTrustDecision(
                         providerRequest.callingAppInfo,
                         rpId,
                         policy,
                         dispatcher,
                         option.clientDataHash?.let(::ClientDataHash),
-                    )
-            ) {
-                is TrustDecision.Denied -> {
-                    recordDenial(decision)
-                    return SignInResult.NoCredential(decision.message)
-                }
+                    ).getOrElse { denial ->
+                        recordDenial(denial)
+                        raise(SignInFailure.NoCredential(denial.message))
+                    }
 
-                is TrustDecision.Allowed -> {
-                    decision.caller
-                }
-            }
-
-        return buildSignInResult(providerRequest, record, request, caller, existingSignature)
-    }
+            buildSignInResult(providerRequest, record, request, caller, existingSignature).bind()
+        }
 
     private suspend fun buildSignInResult(
         providerRequest: ProviderGetCredentialRequest,
@@ -97,37 +94,32 @@ internal class SignInRequestResolver(
         request: RequestOptions,
         caller: Caller.Trusted,
         existingSignature: Signature?,
-    ): SignInResult {
-        val prfInputs =
-            prfInputsOrLog(record, request).getOrElse {
-                return SignInResult.MalformedRequest("prf salt is not valid base64url")
-            }
+    ): Either<SignInFailure, SignInContext> =
+        either {
+            val prfInputs =
+                prfInputsOrLog(record, request).getOrElse {
+                    raise(SignInFailure.MalformedRequest("prf salt is not valid base64url"))
+                }
 
-        val clientData =
-            WebAuthn.clientData(
-                type = ClientDataType.Get,
-                challengeB64Url = request.challenge,
-                caller = caller,
-            )
-
-        return when (
-            val ctx =
-                buildSignInContext(
-                    record,
-                    PackageName(providerRequest.callingAppInfo.packageName),
-                    clientData,
-                    existingSignature,
-                    prfInputs,
+            val clientData =
+                WebAuthn.clientData(
+                    type = ClientDataType.Get,
+                    challengeB64Url = request.challenge,
+                    caller = caller,
                 )
-        ) {
-            is Either.Right -> SignInResult.Ready(ctx.value)
-            is Either.Left -> SignInResult.Internal(ctx.value.toastMessage)
-        }
-    }
 
-    private suspend fun recordDenial(decision: TrustDecision.Denied) {
-        if (decision !is TrustDecision.Denied.NativeApp) return
-        val ref = decision.ref
+            buildSignInContext(
+                record,
+                PackageName(providerRequest.callingAppInfo.packageName),
+                clientData,
+                existingSignature,
+                prfInputs,
+            ).mapLeft { SignInFailure.Internal(it.toastMessage) }.bind()
+        }
+
+    private suspend fun recordDenial(denial: TrustDenial) {
+        if (denial !is TrustDenial.NativeApp) return
+        val ref = denial.ref
         deniedAppsRepo.record(ref.rpId, ref.packageName, ref.certFingerprints).onFailure {
             log.e(it) { "couldn't record the denial" }
             Toast.makeText(context, ErrorMessages.DENIAL_RECORD_FAILED, Toast.LENGTH_LONG).show()
@@ -148,9 +140,9 @@ internal class SignInRequestResolver(
     private fun logRpIdMismatch(
         requestRpId: String,
         storedRpId: RpId,
-    ): SignInResult {
+    ): SignInFailure {
         log.e { "request rpId $requestRpId doesn't match stored ${storedRpId.value}" }
-        return SignInResult.NoCredential()
+        return SignInFailure.NoCredential()
     }
 
     private suspend fun buildSignInContext(
@@ -159,7 +151,7 @@ internal class SignInRequestResolver(
         clientData: WebAuthn.ClientData,
         existingSignature: Signature?,
         prfInputs: PrfExtension.Inputs?,
-    ): Either<SignInFailure, SignInContext> =
+    ): Either<KeyAccessFailure, SignInContext> =
         either {
             val newSignCount = record.signCount + 1
             val authData = AuthenticatorData.forAssertion(record.rp.id, newSignCount)
