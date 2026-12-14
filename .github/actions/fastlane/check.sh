@@ -23,6 +23,7 @@ path = "metadata/app.keyholm.yml"
 with open(path) as f:
     app = yaml.load(f)
 app["Repo"] = os.environ["REPO"]
+app["CurrentVersionCode"] = int(os.environ["CODE"])
 build = app["Builds"][-1]
 build["versionName"] = os.environ["NAME"]
 build["versionCode"] = int(os.environ["CODE"])
