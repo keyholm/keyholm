@@ -15,7 +15,7 @@ import app.keyholm.pxp.ctap.postHandshakeMessage
 import app.keyholm.pxp.qr.PxpQrPayload
 import app.keyholm.pxp.util.logger
 import arrow.core.Either
-import arrow.core.getOrElse
+import arrow.core.raise.either
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
@@ -82,22 +82,19 @@ class PxpCeremony(
         allOf = [Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.BLUETOOTH_CONNECT],
     )
     suspend fun run() {
-        withL2capServer(context, onFailure = { fail(PxpFailure.Listening(it)) }) { listen(it) }
+        withL2capServer(context, onFailure = { Either.Left(PxpFailure.Listening(it)) }) { listen(it) }.onLeft { fail(it) }
     }
 
     @RequiresPermission(Manifest.permission.BLUETOOTH_ADVERTISE)
-    private suspend fun listen(server: L2capServer) {
-        log.i { "listening, psm ${server.psm}" }
-        val nonce = ByteArray(PxpAdvertisement.NONCE_BYTES).also(SecureRandom()::nextBytes)
-        val advertisement = PxpAdvertisement.create(payload.qrSecret, nonce, server.psm, crypto::createAdvert)
-        val channel =
-            open(server, advertisement).getOrElse {
-                fail(it)
-                return
-            }
-        _status.update { it.copy(stage = PxpStage.ClientConnected) }
-        channel.use { exchange(it) }
-    }
+    private suspend fun listen(server: L2capServer): Either<PxpFailure, Unit> =
+        either {
+            log.i { "listening, psm ${server.psm}" }
+            val nonce = ByteArray(PxpAdvertisement.NONCE_BYTES).also(SecureRandom()::nextBytes)
+            val advertisement = PxpAdvertisement.create(payload.qrSecret, nonce, server.psm, crypto::createAdvert)
+            val channel = open(server, advertisement).bind()
+            _status.update { it.copy(stage = PxpStage.ClientConnected) }
+            channel.use { exchange(it) }.bind()
+        }
 
     // Accepts until a connection completes the Noise handshake.
     @RequiresPermission(Manifest.permission.BLUETOOTH_ADVERTISE)
@@ -154,46 +151,34 @@ class PxpCeremony(
             ?.let { NoiseChannel(connection, it) }
     }
 
-    private suspend fun exchange(channel: NoiseChannel) {
-        log.i { "handshake complete" }
-        var open =
-            channel
-                .sendHandshakeReply()
-                .onFailure { fail(PxpFailure.Sending(it)) }
-                .onSuccess { _status.update { status -> status.copy(stage = PxpStage.ChannelOpen) } }
-                .isSuccess && send(channel, postHandshakeMessage(authenticator.getInfo())).isSuccess
-        while (open) {
-            val message = channel.receive().onFailure { fail(PxpFailure.Receiving(it)) }.getOrNull()
-            open =
-                when (val result = message?.let { onTunnelMessage(it) }) {
-                    null -> {
-                        false
-                    }
-
+    private suspend fun exchange(channel: NoiseChannel): Either<PxpFailure, Unit> =
+        either {
+            log.i { "handshake complete" }
+            channel.sendHandshakeReply().getOrElse { raise(PxpFailure.Sending(it)) }
+            _status.update { it.copy(stage = PxpStage.ChannelOpen) }
+            send(channel, postHandshakeMessage(authenticator.getInfo())).bind()
+            while (true) {
+                val message = channel.receive().getOrElse { raise(PxpFailure.Receiving(it)) } ?: break
+                when (val result = onTunnelMessage(message)) {
                     is TunnelResult.Reply -> {
-                        send(channel, result.message).isSuccess
+                        send(channel, result.message).bind()
                     }
 
-                    TunnelResult.Ignore -> {
-                        true
-                    }
+                    TunnelResult.Ignore -> {}
 
                     TunnelResult.Shutdown -> {
                         _status.update { it.copy(stage = PxpStage.ClientShutdown) }
-                        false
+                        return@either
                     }
 
                     is TunnelResult.ProtocolError -> {
-                        fail(result.failure)
-                        false
+                        raise(result.failure)
                     }
                 }
-        }
-        if (_status.value.failure == null && _status.value.stage == PxpStage.ChannelOpen) {
+            }
             log.i { "channel ended" }
             _status.update { it.copy(stage = PxpStage.ChannelClosed) }
         }
-    }
 
     private suspend fun onTunnelMessage(message: ByteArray): TunnelResult {
         if (message.isEmpty()) return TunnelResult.ProtocolError(PxpFailure.EmptyTunnelMessage)
@@ -227,5 +212,9 @@ class PxpCeremony(
     private suspend fun send(
         channel: NoiseChannel,
         plaintext: ByteArray,
-    ): Result<Unit> = channel.send(plaintext).onFailure { fail(PxpFailure.Sending(it)) }
+    ): Either<PxpFailure, Unit> =
+        channel.send(plaintext).fold(
+            onSuccess = { Either.Right(Unit) },
+            onFailure = { Either.Left(PxpFailure.Sending(it)) },
+        )
 }

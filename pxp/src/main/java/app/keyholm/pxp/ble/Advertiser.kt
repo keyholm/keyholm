@@ -12,6 +12,9 @@ import android.os.ParcelUuid
 import androidx.annotation.RequiresPermission
 import arrow.core.Either
 import arrow.core.getOrElse
+import arrow.core.raise.either
+import arrow.core.raise.ensure
+import arrow.core.raise.ensureNotNull
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -89,21 +92,13 @@ fun advertise(
         awaitClose { advertiser.stopAdvertisingSet(callback) }
     }
 
-private fun resolveAdvertiser(context: Context): Either<AdvertisingFailure, BluetoothLeAdvertiser> {
-    val adapter =
-        context.getSystemService(BluetoothManager::class.java)?.adapter
-            ?: return Either.Left(AdvertisingFailure.NoAdapter)
-    if (!adapter.isEnabled) {
-        return Either.Left(AdvertisingFailure.BluetoothOff)
+private fun resolveAdvertiser(context: Context): Either<AdvertisingFailure, BluetoothLeAdvertiser> =
+    either {
+        val adapter = ensureNotNull(context.getSystemService(BluetoothManager::class.java)?.adapter) { AdvertisingFailure.NoAdapter }
+        ensure(adapter.isEnabled) { AdvertisingFailure.BluetoothOff }
+        ensure(adapter.isLeExtendedAdvertisingSupported) { AdvertisingFailure.NoExtendedAdvertising }
+        ensureNotNull(adapter.bluetoothLeAdvertiser) { AdvertisingFailure.NoAdvertiser }
     }
-    if (!adapter.isLeExtendedAdvertisingSupported) {
-        return Either.Left(AdvertisingFailure.NoExtendedAdvertising)
-    }
-    val advertiser =
-        adapter.bluetoothLeAdvertiser
-            ?: return Either.Left(AdvertisingFailure.NoAdvertiser)
-    return Either.Right(advertiser)
-}
 
 private fun advertisingParameters(): AdvertisingSetParameters =
     AdvertisingSetParameters
