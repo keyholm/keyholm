@@ -4,6 +4,7 @@ import android.net.Uri
 import app.keyholm.ctap.RpId
 import app.keyholm.util.B64
 import arrow.core.Either
+import arrow.core.toNonEmptyListOrNull
 import co.touchlab.kermit.Logger
 import com.google.common.truth.Truth.assertThat
 import com.upokecenter.cbor.CBORObject
@@ -91,6 +92,6 @@ class MigrationExportEntryTest {
             )
 
         assertThat(migrationImportEntries(log, Uri.parse(migrationExportUri(entries))))
-            .isEqualTo(Either.Right(entries))
+            .isEqualTo(Either.Right(entries.toNonEmptyListOrNull()))
     }
 }

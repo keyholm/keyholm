@@ -8,6 +8,9 @@ import app.keyholm.store.proto.DeniedNativeAppsProto
 import app.keyholm.webauthn.AssetLinkStatement
 import app.keyholm.webauthn.CertFingerprint
 import app.keyholm.webauthn.PackageName
+import arrow.core.NonEmptySet
+import arrow.core.nonEmptySetOf
+import arrow.core.toNonEmptySetOrNull
 
 internal fun DeniedNativeAppsProto.toDomain(): DeniedNativeApps =
     DeniedNativeApps(
@@ -26,7 +29,8 @@ private fun DeniedNativeAppProto.toKey() =
     DeniedNativeAppKey(
         RpId(rpId),
         PackageName(packageName),
-        CertFingerprint.of(sha256CertFingerprintsHexList),
+        CertFingerprint.of(sha256CertFingerprintsHexList).toNonEmptySetOrNull()
+            ?: error("denied app $packageName has no fingerprints"),
     )
 
 private fun DeniedNativeAppProto.toInfo() = DeniedNativeAppInfo(lastDeniedAt.toInstant(), denialCount)
@@ -43,10 +47,11 @@ private fun DeniedNativeAppKey.toProto(info: DeniedNativeAppInfo): DeniedNativeA
 
 private fun AcceptedAppListProto.toStatements(): List<AssetLinkStatement> =
     appsList
-        .groupBy { PackageName(it.packageName) }
-        .map { (pkg, apps) ->
-            AssetLinkStatement(pkg, CertFingerprint.of(apps.map { it.sha256CertFingerprintHex }))
-        }
+        .groupingBy { PackageName(it.packageName) }
+        .aggregate { _, fingerprints: NonEmptySet<CertFingerprint>?, app, _ ->
+            val fingerprint = CertFingerprint.of(app.sha256CertFingerprintHex)
+            fingerprints?.plus(fingerprint) ?: nonEmptySetOf(fingerprint)
+        }.map { (pkg, fingerprints) -> AssetLinkStatement(pkg, fingerprints) }
 
 private fun List<AssetLinkStatement>.toProto(): AcceptedAppListProto =
     AcceptedAppListProto

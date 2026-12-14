@@ -35,6 +35,7 @@ import app.keyholm.ui.main.MainUiState
 import app.keyholm.ui.main.MainViewModel
 import app.keyholm.ui.main.Stored
 import app.keyholm.util.encodeQrCode
+import arrow.core.toNonEmptyListOrNull
 import kotlinx.serialization.json.Json
 
 private const val NO_ACCOUNTS_TO_EXPORT = "No accounts on this device to export."
@@ -82,8 +83,8 @@ private fun importMigrationList(
     val entries =
         text
             ?.let { runCatching { Json.decodeFromString<List<MigrationExportEntry>>(it) }.getOrNull() }
-            .orEmpty()
-    if (entries.isEmpty()) {
+            ?.toNonEmptyListOrNull()
+    if (entries == null) {
         viewModel.reportError("No import list found.")
         return
     }

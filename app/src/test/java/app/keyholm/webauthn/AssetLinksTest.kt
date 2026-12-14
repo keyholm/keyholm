@@ -1,6 +1,7 @@
 package app.keyholm.webauthn
 
 import app.keyholm.ctap.RpId
+import arrow.core.nonEmptySetOf
 import com.google.common.truth.Truth.assertThat
 import kotlinx.serialization.SerializationException
 import org.junit.jupiter.api.Test
@@ -27,7 +28,7 @@ private fun statementJson(
     """.trimIndent()
 
 private val expectedStatement =
-    AssetLinkStatement(PackageName("app.example"), CertFingerprint.of(setOf(FINGERPRINT)))
+    AssetLinkStatement(PackageName("app.example"), nonEmptySetOf(CertFingerprint.of(FINGERPRINT)))
 
 class AssetLinksTest {
     @Test
@@ -79,7 +80,7 @@ class AssetLinksTest {
             RpId("one.example"),
             listOf(expectedStatement),
             RpId("two.example"),
-            listOf(AssetLinkStatement(PackageName("app.other"), CertFingerprint.of(setOf(FINGERPRINT)))),
+            listOf(AssetLinkStatement(PackageName("app.other"), nonEmptySetOf(CertFingerprint.of(FINGERPRINT)))),
         )
     }
 

@@ -41,6 +41,7 @@ import app.keyholm.ui.createpasskey.registrationPromptContent
 import app.keyholm.ui.pxp.CtapUi
 import app.keyholm.util.logger
 import arrow.core.Either
+import arrow.core.NonEmptyList
 import arrow.core.getOrElse
 import arrow.core.raise.ensureNotNull
 import arrow.core.recover
@@ -101,8 +102,7 @@ internal class MakeCredentialHandler(
                 log.w { it.message }
                 return Ctap2Response(Ctap2Status.OPERATION_DENIED)
             }
-        val algorithms = offeredAlgorithms(request.algorithms)
-        if (algorithms.isEmpty()) return Ctap2Response(Ctap2Status.UNSUPPORTED_ALGORITHM)
+        val algorithms = offeredAlgorithms(request.algorithms) ?: return Ctap2Response(Ctap2Status.UNSUPPORTED_ALGORITHM)
         val open = storeKeys.status.first() == StoreStatus.Open || ui.choices.password.ask(Unit)
         if (!open) return Ctap2Response(Ctap2Status.OPERATION_DENIED)
         val stored = readStore { passkeyRepo.activePasskeys.first() }
@@ -277,7 +277,7 @@ internal class MakeCredentialHandler(
         return Ctap2Response(attestationObject(pending, saved.attestation, extensions))
     }
 
-    private fun offeredAlgorithms(requested: List<WebAuthnAlgorithm>): List<WebAuthnAlgorithm> {
+    private fun offeredAlgorithms(requested: List<WebAuthnAlgorithm>): NonEmptyList<WebAuthnAlgorithm>? {
         val enabled = availableFamilies(context, settings.enabledFamilies)
         val mlDsa = availableMlDsaSupport(context, settings.mlDsaSupport)
         return AlgorithmNegotiation

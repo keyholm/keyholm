@@ -4,6 +4,11 @@ import android.net.Uri
 import app.keyholm.ctap.RpId
 import app.keyholm.util.B64
 import arrow.core.Either
+import arrow.core.NonEmptyList
+import arrow.core.raise.either
+import arrow.core.raise.ensure
+import arrow.core.raise.ensureNotNull
+import arrow.core.toNonEmptyListOrNull
 import co.touchlab.kermit.Logger
 import com.upokecenter.cbor.CBORException
 import com.upokecenter.cbor.CBORObject
@@ -69,26 +74,25 @@ sealed interface MigrationImportFailure {
 fun migrationImportEntries(
     log: Logger,
     uri: Uri,
-): Either<MigrationImportFailure, List<MigrationExportEntry>> {
-    if (uri.scheme != MIGRATION_URI_SCHEME || uri.host != MIGRATION_URI_HOST) {
-        return Either.Left(MigrationImportFailure.NotAMigrationLink)
+): Either<MigrationImportFailure, NonEmptyList<MigrationExportEntry>> =
+    either {
+        ensure(uri.scheme == MIGRATION_URI_SCHEME && uri.host == MIGRATION_URI_HOST) { MigrationImportFailure.NotAMigrationLink }
+        val encoded = ensureNotNull(uri.getQueryParameter(MIGRATION_URI_PARAM)) { MigrationImportFailure.Malformed }
+        ensure(encoded.length <= MAX_ENCODED_LENGTH) { MigrationImportFailure.Malformed }
+        val entries =
+            try {
+                val array = CBORObject.DecodeFromBytes(B64.dec(encoded))
+                require(array.type == CBORType.Array) { "the migration payload is not a CBOR array" }
+                (0 until array.size()).map { array.get(it).toMigrationExportEntry() }
+            } catch (e: CBORException) {
+                log.w(e) { "the migration link isn't valid CBOR" }
+                raise(MigrationImportFailure.Malformed)
+            } catch (e: IllegalArgumentException) {
+                log.w(e) { "the migration link isn't valid base64url, or an entry is malformed" }
+                raise(MigrationImportFailure.Malformed)
+            }
+        ensureNotNull(entries.toNonEmptyListOrNull()) { MigrationImportFailure.Malformed }
     }
-    val encoded = uri.getQueryParameter(MIGRATION_URI_PARAM) ?: return Either.Left(MigrationImportFailure.Malformed)
-    if (encoded.length > MAX_ENCODED_LENGTH) return Either.Left(MigrationImportFailure.Malformed)
-    val entries =
-        try {
-            val array = CBORObject.DecodeFromBytes(B64.dec(encoded))
-            require(array.type == CBORType.Array) { "the migration payload is not a CBOR array" }
-            (0 until array.size()).map { array.get(it).toMigrationExportEntry() }
-        } catch (e: CBORException) {
-            log.w(e) { "the migration link isn't valid CBOR" }
-            null
-        } catch (e: IllegalArgumentException) {
-            log.w(e) { "the migration link isn't valid base64url, or an entry is malformed" }
-            null
-        }
-    return if (entries.isNullOrEmpty()) Either.Left(MigrationImportFailure.Malformed) else Either.Right(entries)
-}
 
 data class ImportResult(
     val imported: Int,

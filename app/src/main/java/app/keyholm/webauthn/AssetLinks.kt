@@ -3,6 +3,8 @@ package app.keyholm.webauthn
 import android.content.Context
 import app.keyholm.ctap.RpId
 import app.keyholm.util.logger
+import arrow.core.NonEmptySet
+import arrow.core.toNonEmptySetOrNull
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
@@ -17,7 +19,7 @@ private const val ASSETS_FILE = "community_assetlinks.json"
 
 data class AssetLinkStatement(
     val packageName: PackageName,
-    val fingerprints: Set<CertFingerprint>,
+    val fingerprints: NonEmptySet<CertFingerprint>,
 )
 
 @Serializable
@@ -40,8 +42,9 @@ private fun List<RawStatement>.toAssetLinkStatements(): List<AssetLinkStatement>
         if (RELATION_GET_LOGIN_CREDS !in statement.relation) return@mapNotNull null
         if (statement.target.namespace != NAMESPACE_ANDROID_APP) return@mapNotNull null
         val packageName = statement.target.packageName.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-        val fingerprints = CertFingerprint.of(statement.target.fingerprints.filter { it.isNotEmpty() })
-        if (fingerprints.isEmpty()) return@mapNotNull null
+        val fingerprints =
+            CertFingerprint.of(statement.target.fingerprints.filter { it.isNotEmpty() }).toNonEmptySetOrNull()
+                ?: return@mapNotNull null
         AssetLinkStatement(PackageName(packageName), fingerprints)
     }
 

@@ -10,6 +10,8 @@ import app.keyholm.ui.common.ErrorMessages
 import app.keyholm.util.B64
 import app.keyholm.util.sha256
 import arrow.core.Either
+import arrow.core.NonEmptySet
+import arrow.core.toNonEmptySetOrNull
 import co.touchlab.kermit.Logger
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -60,7 +62,7 @@ internal data class TrustPolicy(
 internal data class DeniedNativeAppRef(
     val rpId: RpId,
     val packageName: PackageName,
-    val certFingerprints: Set<CertFingerprint>,
+    val certFingerprints: NonEmptySet<CertFingerprint>,
 )
 
 internal fun List<AssetLinkStatement>.grantsCaller(
@@ -147,11 +149,9 @@ internal suspend fun Context.resolveTrustDecision(
             communityLinks?.get(rpId)?.grantsCaller(pkg, signingInfo) == true -> GrantSource.Community
             else -> GrantSource.None
         }
-    return caller.applyNativeAppTrust(
-        policy.trust,
-        DeniedNativeAppRef(rpId, pkg, callerSignerFingerprints(signingInfo)),
-        grant,
-    )
+    val fingerprints =
+        callerSignerFingerprints(signingInfo) ?: return Either.Left(TrustDenial.Other(ErrorMessages.CALLER_UNVERIFIED))
+    return caller.applyNativeAppTrust(policy.trust, DeniedNativeAppRef(rpId, pkg, fingerprints), grant)
 }
 
 object PrivilegedAllowlist {
@@ -173,10 +173,10 @@ private fun ByteArray.toColonHex(): String = joinToString(":") { "%02X".format(L
 
 private fun Signature.fingerprint(): CertFingerprint = CertFingerprint.of(sha256(toByteArray()).toColonHex())
 
-fun callerSignerFingerprints(signingInfo: SigningInfo): Set<CertFingerprint> {
+fun callerSignerFingerprints(signingInfo: SigningInfo): NonEmptySet<CertFingerprint>? {
     val signers = signingInfo.apkContentsSigners.orEmpty().asList()
     val relevant = if (signingInfo.hasMultipleSigners()) signers else signers.take(1)
-    return relevant.mapTo(mutableSetOf()) { it.fingerprint() }
+    return relevant.mapTo(mutableSetOf()) { it.fingerprint() }.toNonEmptySetOrNull()
 }
 
 fun signerFingerprintsMatch(
@@ -185,7 +185,7 @@ fun signerFingerprintsMatch(
 ): Boolean =
     if (signingInfo.hasMultipleSigners()) {
         val signerHashes = callerSignerFingerprints(signingInfo)
-        signerHashes.isNotEmpty() && expected.containsAll(signerHashes)
+        signerHashes != null && expected.containsAll(signerHashes)
     } else {
         signingInfo.signingCertificateHistory.orEmpty().any { it.fingerprint() in expected }
     }

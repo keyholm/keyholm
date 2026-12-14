@@ -46,6 +46,7 @@ import app.keyholm.webauthn.mode
 import app.keyholm.webauthn.parseCreationOptions
 import app.keyholm.webauthn.requestedAlgorithms
 import app.keyholm.webauthn.toTrust
+import arrow.core.NonEmptyList
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -138,7 +139,7 @@ class Service internal constructor(
                     return@launch
                 }
                 val algorithms = offeredAlgorithms(options, settings)
-                if (algorithms.isEmpty()) {
+                if (algorithms == null) {
                     callback.onResult(BeginCreateCredentialResponse(emptyList()))
                     return@launch
                 }
@@ -173,7 +174,7 @@ class Service internal constructor(
     private fun offeredAlgorithms(
         options: CreationOptions,
         settings: Settings,
-    ): List<WebAuthnAlgorithm> =
+    ): NonEmptyList<WebAuthnAlgorithm>? =
         AlgorithmNegotiation.offeredAlgorithms(
             requested = options.requestedAlgorithms(),
             enabled = availableFamilies(applicationContext, settings.enabledFamilies),

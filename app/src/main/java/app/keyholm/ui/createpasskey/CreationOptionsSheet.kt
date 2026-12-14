@@ -40,6 +40,7 @@ import app.keyholm.ui.common.SheetRow
 import app.keyholm.ui.common.SheetSection
 import app.keyholm.ui.common.SheetSupportingTrim
 import app.keyholm.ui.common.rememberAppIcon
+import arrow.core.NonEmptyList
 
 internal sealed interface OptionChoice {
     val initial: Boolean
@@ -58,7 +59,7 @@ internal sealed interface OptionChoice {
 internal data class CreationOptionsPrompt(
     val rpId: RpId,
     val userName: String,
-    val algorithms: List<WebAuthnAlgorithm>,
+    val algorithms: NonEmptyList<WebAuthnAlgorithm>,
     val attestation: OptionChoice,
     val identity: OptionChoice,
     val devicePropertiesAvailable: Boolean,

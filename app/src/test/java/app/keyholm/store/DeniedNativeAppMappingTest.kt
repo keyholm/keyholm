@@ -6,6 +6,7 @@ import app.keyholm.store.proto.DeniedNativeAppsProto
 import app.keyholm.webauthn.AssetLinkStatement
 import app.keyholm.webauthn.CertFingerprint
 import app.keyholm.webauthn.PackageName
+import arrow.core.nonEmptySetOf
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -23,13 +24,18 @@ class DeniedNativeAppMappingTest {
                         DeniedNativeAppKey(
                             RpId("example.com"),
                             PackageName("com.example.app"),
-                            CertFingerprint.of(setOf("AA:BB", "CC:DD")),
+                            nonEmptySetOf(CertFingerprint.of("AA:BB"), CertFingerprint.of("CC:DD")),
                         ) to DeniedNativeAppInfo(Instant.ofEpochMilli(1_700), 3),
                     ),
                 accepted =
                     mapOf(
                         RpId("site.test") to
-                            listOf(AssetLinkStatement(PackageName("com.a"), CertFingerprint.of(setOf("11:22", "33:44")))),
+                            listOf(
+                                AssetLinkStatement(
+                                    PackageName("com.a"),
+                                    nonEmptySetOf(CertFingerprint.of("11:22"), CertFingerprint.of("33:44")),
+                                ),
+                            ),
                     ),
             )
 

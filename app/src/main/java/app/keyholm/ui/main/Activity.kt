@@ -59,6 +59,7 @@ import app.keyholm.ui.main.settings.SettingsScreen
 import app.keyholm.ui.theme.KeyholmTheme
 import app.keyholm.util.logger
 import arrow.core.Either
+import arrow.core.NonEmptyList
 import arrow.core.getOrElse
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -209,7 +210,7 @@ private fun MigrationImportReview(
 }
 
 @Composable
-private fun MainContent(importEntries: List<MigrationExportEntry>) {
+private fun MainContent(importEntries: NonEmptyList<MigrationExportEntry>?) {
     val viewModel: MainViewModel = viewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val importPreview by viewModel.imports.preview.collectAsStateWithLifecycle()
@@ -220,7 +221,7 @@ private fun MainContent(importEntries: List<MigrationExportEntry>) {
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(importEntries) {
-        if (importEntries.isNotEmpty()) {
+        if (importEntries != null) {
             viewModel.imports.request(ImportReview.DeepLink(importEntries)) {
                 viewModel.reportError(ErrorMessages.CHECK_EXISTING_FAILED)
             }
@@ -277,7 +278,7 @@ class Activity : FragmentActivity() {
                 .getOrElse { failure ->
                     when (failure) {
                         MigrationImportFailure.NotAMigrationLink -> {
-                            emptyList()
+                            null
                         }
 
                         MigrationImportFailure.Malformed -> {

@@ -10,6 +10,8 @@ import app.keyholm.webauthn.NativeAppTrust
 import app.keyholm.webauthn.TrustMode
 import app.keyholm.webauthn.mode
 import app.keyholm.webauthn.toTrust
+import arrow.core.NonEmptyList
+import arrow.core.toNonEmptyListOrNull
 import kotlinx.coroutines.CoroutineDispatcher
 
 private const val SCHEME = "keyholm"
@@ -29,7 +31,7 @@ internal enum class AttestationOffer {
 }
 
 internal data class CreationOffer(
-    val algorithms: List<WebAuthnAlgorithm>,
+    val algorithms: NonEmptyList<WebAuthnAlgorithm>,
     val attestation: AttestationOffer,
     val identity: IdentityPreference,
     val authenticators: AuthenticatorPolicy,
@@ -54,8 +56,7 @@ internal suspend fun Intent.creationOffer(
     dispatcher: CoroutineDispatcher,
 ): CreationOffer {
     val uri = checkNotNull(data) { "the create intent carries no offer URI" }
-    val names = uri.getQueryParameters(PARAM_ALGORITHM)
-    check(names.isNotEmpty()) { "$PARAM_ALGORITHM is missing" }
+    val names = uri.getQueryParameters(PARAM_ALGORITHM).toNonEmptyListOrNull() ?: error("$PARAM_ALGORITHM is missing")
     return CreationOffer(
         algorithms = names.map { name -> named(PARAM_ALGORITHM, name, WebAuthnAlgorithm.entries) },
         attestation = uri.required(PARAM_ATTESTATION, AttestationOffer.entries),

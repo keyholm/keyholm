@@ -132,7 +132,7 @@ class AlgorithmNegotiationTest {
                 MlDsaSupport.PREFER_STRONGEST,
             )
 
-        assertThat(offered).isEmpty()
+        assertThat(offered).isNull()
     }
 
     @Test
@@ -258,7 +258,7 @@ class AlgorithmNegotiationTest {
                 MlDsaSupport.STRONGEST_ONLY,
             )
 
-        assertThat(offered).isEmpty()
+        assertThat(offered).isNull()
     }
 
     @Test
@@ -272,7 +272,7 @@ class AlgorithmNegotiationTest {
                 MlDsaSupport.OFF,
             )
 
-        assertThat(offered).isEmpty()
+        assertThat(offered).isNull()
     }
 
     @Test

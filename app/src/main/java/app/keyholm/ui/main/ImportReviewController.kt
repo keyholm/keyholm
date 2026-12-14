@@ -9,6 +9,7 @@ import app.keyholm.store.MigrationRepository
 import app.keyholm.store.PasskeyRepository
 import app.keyholm.store.RecordLifecycle
 import app.keyholm.store.readStore
+import arrow.core.NonEmptyList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,14 +19,14 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 
 sealed interface ImportReview {
-    val entries: List<MigrationExportEntry>
+    val entries: NonEmptyList<MigrationExportEntry>
 
     data class DeepLink(
-        override val entries: List<MigrationExportEntry>,
+        override val entries: NonEmptyList<MigrationExportEntry>,
     ) : ImportReview
 
     data class InApp(
-        override val entries: List<MigrationExportEntry>,
+        override val entries: NonEmptyList<MigrationExportEntry>,
     ) : ImportReview
 }
 

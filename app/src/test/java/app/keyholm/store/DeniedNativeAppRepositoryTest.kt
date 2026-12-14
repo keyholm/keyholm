@@ -8,6 +8,8 @@ import app.keyholm.store.proto.DeniedNativeAppsProto
 import app.keyholm.webauthn.AssetLinkStatement
 import app.keyholm.webauthn.CertFingerprint
 import app.keyholm.webauthn.PackageName
+import arrow.core.NonEmptySet
+import arrow.core.nonEmptySetOf
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,8 +28,8 @@ import java.io.File
 private fun key(
     rpId: String,
     packageName: String,
-    fingerprints: Set<String>,
-) = DeniedNativeAppKey(RpId(rpId), PackageName(packageName), CertFingerprint.of(fingerprints))
+    fingerprints: NonEmptySet<String>,
+) = DeniedNativeAppKey(RpId(rpId), PackageName(packageName), fingerprints.map { CertFingerprint.of(it) }.toNonEmptySet())
 
 @RunWith(RobolectricTestRunner::class)
 class DeniedNativeAppRepositoryTest {
@@ -60,13 +62,13 @@ class DeniedNativeAppRepositoryTest {
         runBlocking<Unit> {
             val repo = DeniedNativeAppRepository(dataStore())
 
-            repo.record(RpId("example.com"), PackageName("com.example.app"), CertFingerprint.of(setOf("aa:bb")))
+            repo.record(RpId("example.com"), PackageName("com.example.app"), nonEmptySetOf(CertFingerprint.of("aa:bb")))
 
             assertThat(
                 repo.nativeApps
                     .first()
                     .denied.keys,
-            ).containsExactly(key("example.com", "com.example.app", setOf("AA:BB")))
+            ).containsExactly(key("example.com", "com.example.app", nonEmptySetOf("AA:BB")))
         }
 
     @Test
@@ -75,7 +77,7 @@ class DeniedNativeAppRepositoryTest {
             val file = freshFile()
             val firstScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
             DeniedNativeAppRepository(dataStore(file, firstScope))
-                .accept(key("example.com", "com.example.app", setOf("AA:BB")))
+                .accept(key("example.com", "com.example.app", nonEmptySetOf("AA:BB")))
             firstScope.cancel()
             firstScope.coroutineContext.job.join()
 
@@ -83,7 +85,7 @@ class DeniedNativeAppRepositoryTest {
 
             assertThat(reloaded.accepted.first()).containsExactly(
                 RpId("example.com"),
-                listOf(AssetLinkStatement(PackageName("com.example.app"), CertFingerprint.of(setOf("AA:BB")))),
+                listOf(AssetLinkStatement(PackageName("com.example.app"), nonEmptySetOf(CertFingerprint.of("AA:BB")))),
             )
         }
 
@@ -91,8 +93,8 @@ class DeniedNativeAppRepositoryTest {
     fun `clearAccepted drops the accepted map but keeps the denied list`() =
         runBlocking<Unit> {
             val repo = DeniedNativeAppRepository(dataStore())
-            repo.record(RpId("example.com"), PackageName("com.pending"), CertFingerprint.of(setOf("CC:DD")))
-            repo.accept(key("other.test", "com.trusted", setOf("EE:FF")))
+            repo.record(RpId("example.com"), PackageName("com.pending"), nonEmptySetOf(CertFingerprint.of("CC:DD")))
+            repo.accept(key("other.test", "com.trusted", nonEmptySetOf("EE:FF")))
 
             repo.clearAccepted()
 
@@ -101,6 +103,6 @@ class DeniedNativeAppRepositoryTest {
                 repo.nativeApps
                     .first()
                     .denied.keys,
-            ).containsExactly(key("example.com", "com.pending", setOf("CC:DD")))
+            ).containsExactly(key("example.com", "com.pending", nonEmptySetOf("CC:DD")))
         }
 }

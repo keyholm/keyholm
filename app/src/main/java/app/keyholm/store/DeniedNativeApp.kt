@@ -4,6 +4,8 @@ import app.keyholm.ctap.RpId
 import app.keyholm.webauthn.AssetLinkStatement
 import app.keyholm.webauthn.CertFingerprint
 import app.keyholm.webauthn.PackageName
+import arrow.core.NonEmptySet
+import arrow.core.toNonEmptySetOrNull
 import java.time.Instant
 
 private const val MAX_DENIED_ENTRIES = 50
@@ -11,7 +13,7 @@ private const val MAX_DENIED_ENTRIES = 50
 data class DeniedNativeAppKey(
     val rpId: RpId,
     val packageName: PackageName,
-    val certFingerprints: Set<CertFingerprint>,
+    val certFingerprints: NonEmptySet<CertFingerprint>,
 )
 
 data class DeniedNativeAppInfo(
@@ -26,12 +28,11 @@ data class DeniedNativeApps(
 
 internal fun List<AssetLinkStatement>.grants(
     packageName: PackageName,
-    fingerprints: Set<CertFingerprint>,
+    fingerprints: NonEmptySet<CertFingerprint>,
 ): Boolean =
-    fingerprints.isNotEmpty() &&
-        any { statement ->
-            statement.packageName == packageName && statement.fingerprints.containsAll(fingerprints)
-        }
+    any { statement ->
+        statement.packageName == packageName && statement.fingerprints.containsAll(fingerprints)
+    }
 
 internal fun DeniedNativeApps.recordDenial(
     key: DeniedNativeAppKey,
@@ -84,7 +85,7 @@ private fun Map<RpId, List<AssetLinkStatement>>.allowing(key: DeniedNativeAppKey
     val statements = this[key.rpId].orEmpty()
     if (statements.grants(key.packageName, key.certFingerprints)) return this
     val (matching, others) = statements.partition { it.packageName == key.packageName }
-    val fingerprints = matching.firstOrNull()?.fingerprints.orEmpty() + key.certFingerprints
+    val fingerprints = key.certFingerprints + matching.firstOrNull()?.fingerprints.orEmpty()
     val updated = others + AssetLinkStatement(key.packageName, fingerprints)
     return this + (key.rpId to updated)
 }
@@ -95,7 +96,7 @@ private fun Map<RpId, List<AssetLinkStatement>>.disallowing(key: DeniedNativeApp
         statements.mapNotNull { statement ->
             if (statement.packageName != key.packageName) return@mapNotNull statement
             val fingerprints = statement.fingerprints - key.certFingerprints
-            fingerprints.takeIf { it.isNotEmpty() }?.let { AssetLinkStatement(key.packageName, it) }
+            fingerprints.toNonEmptySetOrNull()?.let { AssetLinkStatement(key.packageName, it) }
         }
     return if (updated.isEmpty()) this - key.rpId else this + (key.rpId to updated)
 }

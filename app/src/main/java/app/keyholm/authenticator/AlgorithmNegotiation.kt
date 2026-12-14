@@ -2,6 +2,9 @@ package app.keyholm.authenticator
 
 import app.keyholm.ctap.AlgorithmFamily
 import app.keyholm.ctap.WebAuthnAlgorithm
+import arrow.core.NonEmptyList
+import arrow.core.nonEmptyListOf
+import arrow.core.toNonEmptyListOrNull
 
 object AlgorithmNegotiation {
     private fun candidates(
@@ -56,15 +59,15 @@ object AlgorithmNegotiation {
         preferred: AlgorithmPreference,
         fallback: AlgorithmPreference,
         mlDsa: MlDsaSupport,
-    ): List<WebAuthnAlgorithm> {
-        val matching = matchingAlgorithms(requested, enabled, mlDsa)
+    ): NonEmptyList<WebAuthnAlgorithm>? {
+        val matching = matchingAlgorithms(requested, enabled, mlDsa).toNonEmptyListOrNull() ?: return null
         return when (preferred) {
             AlgorithmPreference.AlwaysAsk -> {
                 matching
             }
 
             AlgorithmPreference.FirstOffered -> {
-                listOfNotNull(matching.firstOrNull())
+                nonEmptyListOf(matching.head)
             }
 
             is AlgorithmPreference.Prefer -> {
@@ -74,20 +77,20 @@ object AlgorithmNegotiation {
     }
 
     private fun firstOf(
-        matching: List<WebAuthnAlgorithm>,
+        matching: NonEmptyList<WebAuthnAlgorithm>,
         family: AlgorithmFamily,
-    ): List<WebAuthnAlgorithm>? =
+    ): NonEmptyList<WebAuthnAlgorithm>? =
         matching
             .firstOrNull {
                 it.family ==
                     family
-            }?.let { listOf(it) }
+            }?.let { nonEmptyListOf(it) }
 
     // The fallback only decides between algorithms left over once the preferred one turned out to be unavailable.
     private fun applyFallback(
-        matching: List<WebAuthnAlgorithm>,
+        matching: NonEmptyList<WebAuthnAlgorithm>,
         fallback: AlgorithmPreference,
-    ): List<WebAuthnAlgorithm> {
+    ): NonEmptyList<WebAuthnAlgorithm> {
         if (matching.size < 2) return matching
         return when (fallback) {
             AlgorithmPreference.AlwaysAsk -> {
@@ -95,11 +98,11 @@ object AlgorithmNegotiation {
             }
 
             AlgorithmPreference.FirstOffered -> {
-                listOf(matching.first())
+                nonEmptyListOf(matching.head)
             }
 
             is AlgorithmPreference.Prefer -> {
-                firstOf(matching, fallback.family) ?: listOf(matching.first())
+                firstOf(matching, fallback.family) ?: nonEmptyListOf(matching.head)
             }
         }
     }

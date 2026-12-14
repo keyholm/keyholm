@@ -24,6 +24,7 @@ import app.keyholm.ui.pxp.AccountChooser
 import app.keyholm.ui.pxp.CtapUi
 import app.keyholm.util.logger
 import arrow.core.getOrElse
+import arrow.core.toNonEmptyListOrNull
 import com.upokecenter.cbor.CBORObject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.first
@@ -58,29 +59,20 @@ internal class GetAssertionHandler(
 
     private suspend fun respond(request: GetAssertionRequest): Ctap2Response {
         if (!storeUnlock.open()) return Ctap2Response(Ctap2Status.OPERATION_DENIED)
-        val stored = readStore { passkeyRepo.activePasskeys.first() }
-        val matching = stored?.let { matchingRecords(it, request.rpId, request.allowIds) }
-        return when {
-            stored == null -> {
+        val stored =
+            readStore { passkeyRepo.activePasskeys.first() } ?: run {
                 ui.report(CtapNotice.Read)
-                Ctap2Response(Ctap2Status.OTHER)
+                return Ctap2Response(Ctap2Status.OTHER)
             }
-
-            matching.isNullOrEmpty() -> {
+        val matching =
+            matchingRecords(stored, request.rpId, request.allowIds).toNonEmptyListOrNull() ?: run {
                 ui.report(CtapNotice.NoCredentials)
-                Ctap2Response(Ctap2Status.NO_CREDENTIALS)
+                return Ctap2Response(Ctap2Status.NO_CREDENTIALS)
             }
-
-            matching.size == 1 -> {
-                sign(matching.single(), request, userSelected = false)
-            }
-
-            else -> {
-                chooseAccount(AccountChoicePrompt(matching.first().rp, matching, settings.preferRpName))
-                    ?.let { sign(it, request, userSelected = true) }
-                    ?: Ctap2Response(Ctap2Status.OPERATION_DENIED)
-            }
-        }
+        if (matching.size == 1) return sign(matching.head, request, userSelected = false)
+        return chooseAccount(AccountChoicePrompt(matching.head.rp, matching, settings.preferRpName))
+            ?.let { sign(it, request, userSelected = true) }
+            ?: Ctap2Response(Ctap2Status.OPERATION_DENIED)
     }
 
     private fun matchingRecords(

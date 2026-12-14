@@ -8,6 +8,7 @@ import app.keyholm.store.proto.DeniedNativeAppsProto
 import app.keyholm.webauthn.AssetLinkStatement
 import app.keyholm.webauthn.CertFingerprint
 import app.keyholm.webauthn.PackageName
+import arrow.core.NonEmptySet
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -32,7 +33,7 @@ class DeniedNativeAppRepository internal constructor(
     suspend fun record(
         rpId: RpId,
         packageName: PackageName,
-        certFingerprints: Set<CertFingerprint>,
+        certFingerprints: NonEmptySet<CertFingerprint>,
     ): Result<Unit> {
         val key = DeniedNativeAppKey(rpId, packageName, certFingerprints)
         return update { it.recordDenial(key, Instant.now()) }

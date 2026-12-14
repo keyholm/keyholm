@@ -14,6 +14,8 @@ import androidx.compose.ui.test.performClick
 import app.keyholm.ctap.RpId
 import app.keyholm.ctap.WebAuthnAlgorithm
 import app.keyholm.ui.theme.KeyholmTheme
+import arrow.core.NonEmptyList
+import arrow.core.nonEmptyListOf
 import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
@@ -34,7 +36,7 @@ class CreationOptionsSheetTest {
     private val choices = mutableListOf<CreationChoice>()
 
     private fun showSheet(
-        algorithms: List<WebAuthnAlgorithm> = listOf(WebAuthnAlgorithm.ES256, WebAuthnAlgorithm.ED25519),
+        algorithms: NonEmptyList<WebAuthnAlgorithm> = nonEmptyListOf(WebAuthnAlgorithm.ES256, WebAuthnAlgorithm.ED25519),
         attestation: OptionChoice = OptionChoice.Ask(initial = false),
         identity: OptionChoice = OptionChoice.Ask(initial = true),
         devicePropertiesAvailable: Boolean = true,
@@ -59,7 +61,7 @@ class CreationOptionsSheetTest {
 
     @Test
     fun showsTheRequestAndEveryOfferedAlgorithm() {
-        showSheet(algorithms = listOf(WebAuthnAlgorithm.ES256, WebAuthnAlgorithm.ML_DSA_65))
+        showSheet(algorithms = nonEmptyListOf(WebAuthnAlgorithm.ES256, WebAuthnAlgorithm.ML_DSA_65))
 
         compose.onNodeWithText("Create passkey for alice at example.com:").assertIsDisplayed()
         compose.onNodeWithText("ES256").assertIsDisplayed()
@@ -206,7 +208,7 @@ class CreationOptionsSheetTest {
     @Test
     fun explanationOmitsOptionsThatAreNotAsked() {
         showSheet(
-            algorithms = listOf(WebAuthnAlgorithm.ES256),
+            algorithms = nonEmptyListOf(WebAuthnAlgorithm.ES256),
             attestation = OptionChoice.Fixed(false),
         )
 

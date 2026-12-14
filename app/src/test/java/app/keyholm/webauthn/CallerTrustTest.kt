@@ -3,17 +3,19 @@ package app.keyholm.webauthn
 import app.keyholm.ctap.RpId
 import app.keyholm.ui.common.ErrorMessages
 import arrow.core.Either
+import arrow.core.NonEmptySet
+import arrow.core.nonEmptySetOf
 import com.google.common.truth.Truth.assertThat
 import org.junit.jupiter.api.Test
 
 private val RP_ID = RpId("example.com")
 private val PACKAGE_NAME = PackageName("app.example")
-private val FINGERPRINTS = CertFingerprint.of(setOf("AA:BB"))
+private val FINGERPRINTS = nonEmptySetOf(CertFingerprint.of("AA:BB"))
 
 private fun Caller.decide(
     trust: NativeAppTrust,
     grant: GrantSource = GrantSource.None,
-    fingerprints: Set<CertFingerprint> = FINGERPRINTS,
+    fingerprints: NonEmptySet<CertFingerprint> = FINGERPRINTS,
 ) = applyNativeAppTrust(trust, DeniedNativeAppRef(RP_ID, PACKAGE_NAME, fingerprints), grant)
 
 class CallerTrustTest {
@@ -98,7 +100,7 @@ class CallerTrustTest {
 
     @Test
     fun `the denied ref carries every signer fingerprint`() {
-        val multi = CertFingerprint.of(setOf("AA:BB", "CC:DD"))
+        val multi = nonEmptySetOf(CertFingerprint.of("AA:BB"), CertFingerprint.of("CC:DD"))
 
         val decision = nativeApp.decide(NativeAppTrust.DenyAll, fingerprints = multi)
 
