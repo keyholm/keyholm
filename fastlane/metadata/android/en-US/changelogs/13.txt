@@ -1,10 +1,12 @@
-- Experimental password protection: protect metadata/store with password
+- Experimental password protection:
 
+  Protect metadata/store with password.
   Mixes KDF output into the HMAC key encrypting Keyholm's data.
-  Passkey private keysremain credential/biometric protected.
+  Passkey private keys remain credential/biometric protected.
 
   It's marked experimental but toggling back and forth should be stable.
   Please create an issue if you run into anything!
-- Rotate store DEK: Provides some protection in a very specific scenario.
+- Rotate store DEK:
+
   If app memory is ever compromised and the store DEK is extracted,
   this option would make that DEK useless against later copies of the stores.
