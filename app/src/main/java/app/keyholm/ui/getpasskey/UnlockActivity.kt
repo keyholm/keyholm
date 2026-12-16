@@ -23,7 +23,7 @@ import app.keyholm.ui.common.UNLOCK_PASSKEYS_TITLE
 import app.keyholm.ui.common.WorkingIndicator
 import app.keyholm.ui.common.resolveCreateAuthenticators
 import app.keyholm.ui.theme.KeyholmTheme
-import arrow.core.Either
+import arrow.core.getOrElse
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -104,25 +104,16 @@ class UnlockActivity internal constructor(
         }
     }
 
-    private suspend fun confirmIdentity(): Boolean =
-        when (
-            val authenticators =
-                withContext(
-                    dispatcher,
-                ) { resolveCreateAuthenticators(this@UnlockActivity, AuthenticatorPolicy.Either) }
-        ) {
-            is Either.Left -> {
-                false
-            }
-
-            is Either.Right -> {
-                cryptoPrompt.confirm(
-                    title = UNLOCK_PASSKEYS_TITLE,
-                    allowedAuthenticators = authenticators.value,
-                    content = AuthenticationRequest.BodyContent.PlainText(UNLOCK_PASSKEYS_DESCRIPTION),
-                )
-            }
-        }
+    private suspend fun confirmIdentity(): Boolean {
+        val authenticators =
+            withContext(dispatcher) { resolveCreateAuthenticators(this@UnlockActivity, AuthenticatorPolicy.Either) }
+                .getOrElse { return false }
+        return cryptoPrompt.confirm(
+            title = UNLOCK_PASSKEYS_TITLE,
+            allowedAuthenticators = authenticators,
+            content = AuthenticationRequest.BodyContent.PlainText(UNLOCK_PASSKEYS_DESCRIPTION),
+        )
+    }
 
     private fun cancel() {
         setResult(RESULT_CANCELED)

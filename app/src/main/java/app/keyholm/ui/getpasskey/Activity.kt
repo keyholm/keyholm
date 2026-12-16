@@ -281,34 +281,25 @@ class Activity internal constructor(
             crypto.signature
                 ?: return failGetCredential(GetCredentialUnknownException(), ErrorMessages.GET_NO_SIGNATURE)
 
-        when (
-            val derSignature =
-                try {
-                    withContext(dispatcher) {
-                        sig.update(signIn.toSign.bytes)
-                        Either.Right(DerSignature(sig.sign()))
-                    }
-                } catch (e: GeneralSecurityException) {
-                    log.e(e) { "signing failed" }
-                    Either.Left(KeyAccessFailure(ErrorMessages.SIGN_FAILED_GET))
+        val derSignature =
+            try {
+                withContext(dispatcher) {
+                    sig.update(signIn.toSign.bytes)
+                    DerSignature(sig.sign())
                 }
-        ) {
-            is Either.Left -> {
-                failGetCredential(GetCredentialUnknownException(), derSignature.value.toastMessage)
+            } catch (e: GeneralSecurityException) {
+                log.e(e) { "signing failed" }
+                return failGetCredential(GetCredentialUnknownException(), ErrorMessages.SIGN_FAILED_GET)
             }
-
-            is Either.Right -> {
-                val updatedRecord =
-                    signIn.record.copy(
-                        signCount = signIn.newSignCount,
-                        lastUsedAt = Instant.now(),
-                    )
-                when (val updated = keyMaterial.updateRecord(updatedRecord)) {
-                    is Either.Left -> failGetCredential(GetCredentialUnknownException(), updated.value.toastMessage)
-                    is Either.Right -> finishSignInWithSignature(signIn.copy(record = updatedRecord), derSignature.value)
-                }
-            }
+        val updatedRecord =
+            signIn.record.copy(
+                signCount = signIn.newSignCount,
+                lastUsedAt = Instant.now(),
+            )
+        keyMaterial.updateRecord(updatedRecord).getOrElse {
+            return failGetCredential(GetCredentialUnknownException(), it.toastMessage)
         }
+        finishSignInWithSignature(signIn.copy(record = updatedRecord), derSignature)
     }
 
     private suspend fun finishSignInWithSignature(
@@ -325,22 +316,16 @@ class Activity internal constructor(
             if (signIn.record.hasPrf) {
                 signIn.record
             } else {
-                when (val setUp = keyMaterial.setUpPrf(signIn.record)) {
-                    is Either.Left -> {
-                        setUp.value.toastMessage?.let { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }
-                        respond(signIn, derSignature, prfResults = null)
-                        return
-                    }
-
-                    is Either.Right -> {
-                        setUp.value
-                    }
+                keyMaterial.setUpPrf(signIn.record).getOrElse { failure ->
+                    failure.toastMessage?.let { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }
+                    respond(signIn, derSignature, prfResults = null)
+                    return
                 }
             }
 
-        when (
-            val r =
-                prfPrompt.evaluate(
+        val prfResults =
+            prfPrompt
+                .evaluate(
                     macFor = { keyMaterial.keys.macFor(record) },
                     authenticatorsFor = { keyMaterial.keys.hmacAuthenticatorsFor(record) },
                     salts = PrfExtension.salts(prfInputs),
@@ -352,16 +337,10 @@ class Activity internal constructor(
                             user = record.user,
                             preferRpName = intent.preferRpName(),
                         ),
-                )
-        ) {
-            is Either.Left -> {
-                failGetCredential(GetCredentialUnknownException(), r.value.message(ErrorMessages.SECURITY_ERROR_GET))
-            }
-
-            is Either.Right -> {
-                respond(signIn, derSignature, r.value)
-            }
-        }
+                ).getOrElse {
+                    return failGetCredential(GetCredentialUnknownException(), it.message(ErrorMessages.SECURITY_ERROR_GET))
+                }
+        respond(signIn, derSignature, prfResults)
     }
 
     private fun respond(

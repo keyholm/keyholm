@@ -154,10 +154,10 @@ internal class MakeCredentialHandler(
                 withContext(NonCancellable) { keys.discard(pending.credentialId) }
             }
         }
-        return when (saved) {
-            is Either.Left -> Ctap2Response(saved.value)
-            is Either.Right -> respond(request, pending, saved.value)
-        }
+        return saved.fold(
+            ifLeft = { Ctap2Response(it) },
+            ifRight = { respond(request, pending, it) },
+        )
     }
 
     private suspend fun create(

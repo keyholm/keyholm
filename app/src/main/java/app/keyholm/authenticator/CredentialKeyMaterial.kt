@@ -64,13 +64,7 @@ class CredentialKeyMaterial(
                             }
                         }
                     }.bind()
-            var keys: Either<CredentialKeyCreationFailure, CredentialKeys>? = null
-            try {
-                keys = keysFor(request, generated, prfRequested)
-            } finally {
-                if (keys !is Either.Right) withContext(NonCancellable) { discard(request.credentialId) }
-            }
-            keys.bind()
+            keysFor(request, generated, prfRequested).bind()
         }
 
     suspend fun discard(credentialId: CredentialId) = withContext(dispatcher) { keyManager.deleteKeys(credentialId) }
@@ -79,43 +73,51 @@ class CredentialKeyMaterial(
         request: PasskeyKeyManager.CredentialKeyRequest,
         generated: PasskeyKeyManager.GeneratedCredential,
         prfRequested: Boolean,
-    ): Either<CredentialKeyCreationFailure, CredentialKeys> =
-        either {
-            val signature =
-                try {
-                    withContext(dispatcher) { keyManager.signatureFor(request.credentialId, request.algorithm) }
-                } catch (e: KeyPermanentlyInvalidatedException) {
-                    log.e(e) { "failed to sign" }
-                    raise(CredentialKeyCreationFailure.Failed(KeyFailure.KeyInvalidated))
-                } catch (e: GeneralSecurityException) {
-                    log.e(e) { "failed to sign" }
-                    raise(CredentialKeyCreationFailure.Failed(KeyFailure.SecurityError))
-                }
-            val prfSecurityLevel =
-                if (prfRequested) {
-                    val generation =
+    ): Either<CredentialKeyCreationFailure, CredentialKeys> {
+        var keys: Either<CredentialKeyCreationFailure, CredentialKeys>? = null
+        try {
+            keys =
+                either {
+                    val signature =
                         try {
-                            withContext(dispatcher) {
-                                keyManager.generateHmacKey(
-                                    request.credentialId,
-                                    request.authenticators,
-                                    request.invalidateOnBiometricEnrollment,
-                                )
-                            }
+                            withContext(dispatcher) { keyManager.signatureFor(request.credentialId, request.algorithm) }
+                        } catch (e: KeyPermanentlyInvalidatedException) {
+                            log.e(e) { "failed to sign" }
+                            raise(CredentialKeyCreationFailure.Failed(KeyFailure.KeyInvalidated))
                         } catch (e: GeneralSecurityException) {
-                            log.e(e) { "failed to generate prf key" }
+                            log.e(e) { "failed to sign" }
                             raise(CredentialKeyCreationFailure.Failed(KeyFailure.SecurityError))
-                        } catch (e: ProviderException) {
-                            log.e(e) { "failed to generate prf key" }
-                            raise(CredentialKeyCreationFailure.Failed(KeyFailure.HardwareError(e)))
                         }
-                    generation
-                        .mapLeft { CredentialKeyCreationFailure.Failed(KeyFailure.SecureElementUnavailable.Prf) }
-                        .bind()
-                        .securityLevel
-                } else {
-                    null
+                    val prfSecurityLevel =
+                        if (prfRequested) {
+                            val generation =
+                                try {
+                                    withContext(dispatcher) {
+                                        keyManager.generateHmacKey(
+                                            request.credentialId,
+                                            request.authenticators,
+                                            request.invalidateOnBiometricEnrollment,
+                                        )
+                                    }
+                                } catch (e: GeneralSecurityException) {
+                                    log.e(e) { "failed to generate prf key" }
+                                    raise(CredentialKeyCreationFailure.Failed(KeyFailure.SecurityError))
+                                } catch (e: ProviderException) {
+                                    log.e(e) { "failed to generate prf key" }
+                                    raise(CredentialKeyCreationFailure.Failed(KeyFailure.HardwareError(e)))
+                                }
+                            generation
+                                .mapLeft { CredentialKeyCreationFailure.Failed(KeyFailure.SecureElementUnavailable.Prf) }
+                                .bind()
+                                .securityLevel
+                        } else {
+                            null
+                        }
+                    CredentialKeys(generated, signature, prfSecurityLevel)
                 }
-            CredentialKeys(generated, signature, prfSecurityLevel)
+        } finally {
+            if (keys !is Either.Right) withContext(NonCancellable) { discard(request.credentialId) }
         }
+        return keys
+    }
 }

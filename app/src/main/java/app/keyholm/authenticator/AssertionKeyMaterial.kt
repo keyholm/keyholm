@@ -82,18 +82,12 @@ class AssertionKeyMaterial(
 
     suspend fun generatePrfKey(record: PasskeyRecord): Either<KeyFailure, KeySecurityLevel> =
         try {
-            val generation =
-                withContext(dispatcher) { keyManager.generateHmacKeyFor(record.credentialId, record.keystore.coseAlgorithm) }
-            when (generation) {
-                is Either.Right -> {
-                    Either.Right(generation.value.securityLevel)
-                }
-
-                is Either.Left -> {
+            withContext(dispatcher) { keyManager.generateHmacKeyFor(record.credentialId, record.keystore.coseAlgorithm) }
+                .map { it.securityLevel }
+                .mapLeft {
                     log.e { "failed to generate prf key: no secure hardware" }
-                    Either.Left(KeyFailure.SecureElementUnavailable.Prf)
+                    KeyFailure.SecureElementUnavailable.Prf
                 }
-            }
         } catch (e: GeneralSecurityException) {
             log.e(e) { "failed to generate prf key" }
             Either.Left(KeyFailure.SecurityError)

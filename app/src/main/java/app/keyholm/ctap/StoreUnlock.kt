@@ -10,7 +10,7 @@ import app.keyholm.ui.common.UNLOCK_PASSKEYS_TITLE
 import app.keyholm.ui.common.resolveCreateAuthenticators
 import app.keyholm.ui.pxp.CtapUi
 import app.keyholm.util.logger
-import arrow.core.Either
+import arrow.core.getOrElse
 
 internal class StoreUnlock(
     private val context: Context,
@@ -26,19 +26,16 @@ internal class StoreUnlock(
             UnlockRequirement.None -> true
         }
 
-    private suspend fun unlock(): Boolean =
-        when (val resolution = resolveCreateAuthenticators(context, AuthenticatorPolicy.Either)) {
-            is Either.Left -> {
-                log.w { resolution.value.message }
-                false
+    private suspend fun unlock(): Boolean {
+        val authenticators =
+            resolveCreateAuthenticators(context, AuthenticatorPolicy.Either).getOrElse { unavailable ->
+                log.w { unavailable.message }
+                return false
             }
-
-            is Either.Right -> {
-                ui.prompts.confirm(
-                    title = UNLOCK_PASSKEYS_TITLE,
-                    allowedAuthenticators = resolution.value,
-                    content = AuthenticationRequest.BodyContent.PlainText(UNLOCK_PASSKEYS_DESCRIPTION),
-                )
-            }
-        }
+        return ui.prompts.confirm(
+            title = UNLOCK_PASSKEYS_TITLE,
+            allowedAuthenticators = authenticators,
+            content = AuthenticationRequest.BodyContent.PlainText(UNLOCK_PASSKEYS_DESCRIPTION),
+        )
+    }
 }

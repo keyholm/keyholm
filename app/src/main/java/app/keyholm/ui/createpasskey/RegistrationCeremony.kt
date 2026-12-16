@@ -329,31 +329,23 @@ internal class RegistrationCeremony(
         }
 
         val results =
-            when (
-                val r =
-                    prfPrompt.evaluate(
-                        macFor = { keyMaterial.assertionKeys.macFor(record) },
-                        authenticatorsFor = { keyMaterial.assertionKeys.hmacAuthenticatorsFor(record) },
-                        salts = PrfExtension.salts(inputs),
-                        content =
-                            prfPromptContent(
-                                requester = activity.requesterLabel(pending.info.requester),
-                                declineAction = "create the passkey anyway",
-                                rp = pending.info.rp,
-                                user = pending.info.user,
-                                preferRpName = activity.intent.preferRpName(),
-                            ),
-                    )
-            ) {
-                is Either.Left -> {
+            prfPrompt
+                .evaluate(
+                    macFor = { keyMaterial.assertionKeys.macFor(record) },
+                    authenticatorsFor = { keyMaterial.assertionKeys.hmacAuthenticatorsFor(record) },
+                    salts = PrfExtension.salts(inputs),
+                    content =
+                        prfPromptContent(
+                            requester = activity.requesterLabel(pending.info.requester),
+                            declineAction = "create the passkey anyway",
+                            rp = pending.info.rp,
+                            user = pending.info.user,
+                            preferRpName = activity.intent.preferRpName(),
+                        ),
+                ).getOrElse {
                     Toast.makeText(activity, ErrorMessages.PRF_UNAVAILABLE_AFTER_CREATE, Toast.LENGTH_LONG).show()
                     null
                 }
-
-                is Either.Right -> {
-                    r.value
-                }
-            }
         val outcome = results?.let(RegistrationPrf::Evaluated) ?: RegistrationPrf.Requested
         respondToRegistration(pending, attestationObject, outcome)
     }
