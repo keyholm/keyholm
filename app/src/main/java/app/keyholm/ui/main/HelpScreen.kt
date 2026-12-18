@@ -210,10 +210,16 @@ private val HELP_BODY_ACCOUNT_MIGRATION =
 
 private val HELP_BODY_TROUBLESHOOTING =
     """
-    If you're trying to create a passkey and Keyholm doesn't appear in the list,
-    it's possible that the list of algorithms supported by the RP
-    and the list of algorithms supported and enabled by Keyholm don't intersect.
+    If you're trying to create a passkey and Keyholm doesn't appear in the list, there are a couple of possibilities.
 
+    1. If you are on stock Android with Chrome, the RP might be requesting a non-discoverable credential.
+    Unfortunately, Chrome redirects directly to Play Services in this case and there's no place for Keyholm to hook in.
+    See [this GitHub issue](https://github.com/keyholm/keyholm/issues/167) for more information.
+
+    2. The RP might be requesting cross-platform attachment.
+    Keyholm is a platform authenticator so cannot fulfill these requests except on another device via the hybrid flow.
+
+    3. The list of algorithms supported by the RP and the list of algorithms supported and enabled by Keyholm don't intersect.
     You can try enabling all of them and setting "Ask" for algorithm preference.
     This would at least reveal if any algorithm at all is supported by Keyholm.
     """.trimIndent()
