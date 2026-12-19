@@ -50,7 +50,7 @@ tasks.withType<Test> {
 
 protobuf {
     protoc {
-        artifact = "com.google.protobuf:protoc:4.37.0"
+        artifact = "com.google.protobuf:protoc:4.37.1"
     }
     generateProtoTasks {
         all().forEach { task ->
@@ -202,7 +202,7 @@ dependencies {
     implementation("androidx.datastore:datastore-tink:1.3.0")
     implementation("com.google.crypto.tink:tink-android:1.24.0")
     implementation("org.bouncycastle:bcprov-jdk18on:1.87")
-    implementation("com.google.protobuf:protobuf-javalite:4.37.0")
+    implementation("com.google.protobuf:protobuf-javalite:4.37.1")
     implementation("androidx.biometric:biometric:1.4.0")
     implementation("androidx.biometric:biometric-compose:1.4.0")
     implementation("com.upokecenter:cbor:4.5.6")
