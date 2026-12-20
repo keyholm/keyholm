@@ -226,7 +226,7 @@ dependencies {
     implementation("androidx.navigation3:navigation3-ui:1.2.2")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-core:1.13.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
-    implementation("com.google.zxing:core:3.5.4")
+    implementation("com.google.zxing:core:3.6.0")
     implementation("co.touchlab:kermit:2.2.1")
     implementation("io.arrow-kt:arrow-core:2.4.0")
 
