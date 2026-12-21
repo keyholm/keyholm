@@ -70,7 +70,7 @@ private const val SECTION_TITLE_INSTALLED_OR_APPROVED = "Installed or approved"
 private const val SECTION_TITLE_NOT_INSTALLED = "Not installed"
 private const val DESCRIPTION_DENIED =
     "Allow specific app/RP combos that were denied. Only enable apps you recognise."
-private const val BUILT_IN_EXCEPTION_MESSAGE = "In community mode, built-in exceptions can't be removed."
+private const val BUILT_IN_EXCEPTION_MESSAGE = "Built-in exceptions can't be removed."
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -145,11 +145,9 @@ private fun ExceptionSections(
 ) {
     val userKeys = exceptions.toSet()
     val builtInKeys =
-        (nativeAppTrust as? NativeAppTrust.Community)
-            ?.assetLinksByDomain
-            ?.toExceptionKeys()
-            .orEmpty()
-            .filterNot { it in userKeys }
+        when (nativeAppTrust) {
+            is NativeAppTrust.Community -> nativeAppTrust.assetLinksByDomain.toExceptionKeys()
+        }.filterNot { it in userKeys }
     val packageManager = LocalContext.current.packageManager
     val (builtIn, notInstalled) =
         remember(builtInKeys) {

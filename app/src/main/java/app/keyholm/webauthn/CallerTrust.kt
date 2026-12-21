@@ -90,14 +90,6 @@ private fun Caller.Normal.nativeAppTrustDecision(
 ): Either<TrustDenial, Caller.Trusted> {
     if (grant == GrantSource.User) return Either.Right(this)
     return when (trust) {
-        NativeAppTrust.AllowAll -> {
-            Either.Right(this)
-        }
-
-        NativeAppTrust.DenyAll -> {
-            Either.Left(TrustDenial.NativeApp(ErrorMessages.NATIVE_APP_TRUST_DENIED, ref))
-        }
-
         is NativeAppTrust.Community -> {
             if (grant == GrantSource.Community) {
                 Either.Right(this)
@@ -142,11 +134,14 @@ internal suspend fun Context.resolveTrustDecision(
     val caller = callingAppInfo.resolveCaller(allowlist, providedHash)
     val pkg = PackageName(callingAppInfo.packageName)
     val signingInfo = callingAppInfo.signingInfo
-    val communityLinks = (policy.trust as? NativeAppTrust.Community)?.assetLinksByDomain
+    val communityLinks =
+        when (val trust = policy.trust) {
+            is NativeAppTrust.Community -> trust.assetLinksByDomain
+        }
     val grant =
         when {
             policy.userAccepted[rpId]?.grantsCaller(pkg, signingInfo) == true -> GrantSource.User
-            communityLinks?.get(rpId)?.grantsCaller(pkg, signingInfo) == true -> GrantSource.Community
+            communityLinks[rpId]?.grantsCaller(pkg, signingInfo) == true -> GrantSource.Community
             else -> GrantSource.None
         }
     val fingerprints =

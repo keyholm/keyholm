@@ -5,7 +5,6 @@ import androidx.datastore.preferences.core.edit
 import app.keyholm.store.DeniedNativeAppRepository
 import app.keyholm.ui.common.ErrorMessages
 import app.keyholm.util.logger
-import app.keyholm.webauthn.TrustMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.io.IOException
@@ -52,6 +51,4 @@ class SettingsController(
     fun setAppLock(value: Boolean) = launchEdit { it[SettingsKeys.appLock] = value }
 
     fun setRequireUnlock(value: Boolean) = launchEdit { it[SettingsKeys.requireUnlock] = value }
-
-    fun setNativeAppTrust(mode: TrustMode) = launchEdit { it[SettingsKeys.nativeAppTrust] = encodeNativeAppTrust(mode) }
 }

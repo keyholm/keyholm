@@ -1,26 +1,15 @@
 package app.keyholm.settings
 
-import android.app.Application
 import app.keyholm.authenticator.AlgorithmPreference
 import app.keyholm.authenticator.IdentityPreference
 import app.keyholm.authenticator.MlDsaSupport
 import app.keyholm.ctap.AlgorithmFamily
 import app.keyholm.keystore.AuthenticatorPolicy
-import app.keyholm.webauthn.NativeAppTrust
-import app.keyholm.webauthn.TrustMode
 import com.google.common.truth.Truth.assertThat
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
-import org.junit.Test
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 
-@RunWith(RobolectricTestRunner::class)
 class SettingsCodecTest {
-    private val context: Application = RuntimeEnvironment.getApplication()
-
     @Test
     fun `create authenticators round-trip every policy`() {
         AuthenticatorPolicy.entries.forEach { policy ->
@@ -37,39 +26,6 @@ class SettingsCodecTest {
     fun `create authenticators reject an unrecognized stored token`() {
         assertThrows<IllegalStateException> { decodeAuthenticatorPolicy("SOME_FUTURE_POLICY") }
     }
-
-    @Test
-    fun `nativeAppTrust round-trips DenyAll`() =
-        runBlocking<Unit> {
-            val encoded = encodeNativeAppTrust(TrustMode.DenyAll)
-            assertThat(decodeNativeAppTrust(encoded, context, Dispatchers.Unconfined)).isEqualTo(NativeAppTrust.DenyAll)
-        }
-
-    @Test
-    fun `nativeAppTrust round-trips AllowAll`() =
-        runBlocking<Unit> {
-            val encoded = encodeNativeAppTrust(TrustMode.AllowAll)
-            assertThat(decodeNativeAppTrust(encoded, context, Dispatchers.Unconfined)).isEqualTo(NativeAppTrust.AllowAll)
-        }
-
-    @Test
-    fun `nativeAppTrust round-trips Community`() =
-        runBlocking<Unit> {
-            val encoded = encodeNativeAppTrust(TrustMode.Community)
-            assertThat(decodeNativeAppTrust(encoded, context, Dispatchers.Unconfined)).isInstanceOf(NativeAppTrust.Community::class.java)
-        }
-
-    @Test
-    fun `nativeAppTrust defaults to Community when unset`() =
-        runBlocking<Unit> {
-            assertThat(decodeNativeAppTrust(null, context, Dispatchers.Unconfined)).isInstanceOf(NativeAppTrust.Community::class.java)
-        }
-
-    @Test
-    fun `nativeAppTrust rejects an unrecognized stored value`() =
-        runBlocking<Unit> {
-            assertThrows<IllegalStateException> { decodeNativeAppTrust("SOME_FUTURE_MODE", context, Dispatchers.Unconfined) }
-        }
 
     @Test
     fun `algorithm preference round-trips every variant`() {

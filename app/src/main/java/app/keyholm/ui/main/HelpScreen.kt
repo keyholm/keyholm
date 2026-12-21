@@ -166,9 +166,6 @@ private val HELP_BODY_TRUST_BEHAVIOR =
     In addition, Keyholm embeds a set of Digital Asset Links at build time for a community-maintained set of RPs.
     Please open an issue/PR against the repo to add your apps/RPs to the set!
 
-    You can also start with an empty set or even just allow all apps, though note this latter option
-    could lead to a compromise of your credentials by an untrustworthy app.
-
     The Digital Asset Links paradigm is a client-side UX improvement. In any case,
     Keyholm embeds the fingerprint of the native app's signing key in its response that the RP can and should check.
     """.trimIndent()

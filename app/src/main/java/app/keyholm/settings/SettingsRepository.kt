@@ -13,6 +13,7 @@ import app.keyholm.authenticator.MlDsaSupport
 import app.keyholm.ctap.AlgorithmFamily
 import app.keyholm.keystore.AuthenticatorPolicy
 import app.keyholm.store.encrypted.StoreProtection
+import app.keyholm.webauthn.CommunityAssetLinks
 import app.keyholm.webauthn.NativeAppTrust
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -37,7 +38,6 @@ internal object SettingsKeys {
     val preferredAlgorithm = stringPreferencesKey("preferred_algorithm")
     val fallbackAlgorithm = stringPreferencesKey("fallback_algorithm")
     val mlDsaSupport = stringPreferencesKey("ml_dsa_support")
-    val nativeAppTrust = stringPreferencesKey("native_app_trust")
 }
 
 data class Settings(
@@ -88,5 +88,5 @@ internal suspend fun Preferences.toSettings(
         preferredAlgorithm = decodeAlgorithmPreference(this[SettingsKeys.preferredAlgorithm]),
         fallbackAlgorithm = decodeAlgorithmPreference(this[SettingsKeys.fallbackAlgorithm]),
         mlDsaSupport = decodeMlDsaSupport(this[SettingsKeys.mlDsaSupport]),
-        nativeAppTrust = decodeNativeAppTrust(this[SettingsKeys.nativeAppTrust], context, dispatcher),
+        nativeAppTrust = NativeAppTrust.Community(CommunityAssetLinks.load(context, dispatcher)),
     )

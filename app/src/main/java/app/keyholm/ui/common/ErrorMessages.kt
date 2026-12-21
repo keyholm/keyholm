@@ -6,8 +6,6 @@ import app.keyholm.ctap.WebAuthnAlgorithm
 
 internal object ErrorMessages {
     const val CALLER_UNVERIFIED = "Couldn't verify this app is allowed to create passkeys. Check settings."
-    const val NATIVE_APP_TRUST_DENIED =
-        "Keyholm is set to block native apps from using passkeys."
 
     const val SAVE_FAILED = "Failed to save passkey."
     const val UPDATE_FAILED = "Failed to update passkey."
@@ -30,7 +28,7 @@ internal object ErrorMessages {
     const val MALFORMED_REQUEST = "Invalid passkey request."
     const val MIGRATION_LINK_MALFORMED = "Import list is corrupt."
     const val CHECK_EXISTING_FAILED = "Couldn't check for existing passkeys."
-    const val EXCEPTIONS_READ_FAILED = "Failed to read the native app exceptions."
+    const val EXCEPTIONS_READ_FAILED = "Failed to read trusted apps list."
     const val ALREADY_REGISTERED = "You already have a passkey on this device for this identity and site."
     const val BIOMETRICS_NOT_ENROLLED = "Only biometrics are allowed but none were found."
     const val BIOMETRICS_UNAVAILABLE = "Only biometrics are allowed but no biometric device is available."
