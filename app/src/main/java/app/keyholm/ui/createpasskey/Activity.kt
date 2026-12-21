@@ -19,10 +19,10 @@ import app.keyholm.ctap.WebAuthnAlgorithm
 import app.keyholm.keystore.AuthenticatorPolicy
 import app.keyholm.keystore.KeySecurityLevel
 import app.keyholm.keystore.PasskeyKeyManager
-import app.keyholm.store.DeniedNativeAppRepository
 import app.keyholm.store.MigrationRepository
 import app.keyholm.store.PasskeyRepository
 import app.keyholm.store.Requester
+import app.keyholm.store.TrustExceptions
 import app.keyholm.ui.common.CryptoPrompt
 import app.keyholm.ui.common.ErrorMessages
 import app.keyholm.ui.common.PasswordSheet
@@ -158,7 +158,7 @@ class Activity internal constructor(
     private val keyMaterial by lazy {
         RegistrationKeyMaterial(applicationContext, passkeyRepo, MigrationRepository(applicationContext), dispatcher)
     }
-    private val deniedAppsRepo by lazy { DeniedNativeAppRepository(applicationContext) }
+    private val trustExceptions by lazy { TrustExceptions(applicationContext) }
     private val creationChoice = Channel<CreationChoice?>(Channel.CONFLATED)
     private val creationOptions = mutableStateOf<CreationOptionsPrompt?>(null)
     private val passwordSheet by lazy { PasswordSheet((applicationContext as Application).stores.storeKeys) }
@@ -176,7 +176,7 @@ class Activity internal constructor(
             applicationContext,
             intent,
             passkeyRepo,
-            deniedAppsRepo,
+            trustExceptions,
             dispatcher,
             prompts,
         )

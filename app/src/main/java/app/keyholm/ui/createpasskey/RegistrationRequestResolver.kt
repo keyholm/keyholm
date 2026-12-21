@@ -14,10 +14,10 @@ import app.keyholm.ctap.RelyingParty
 import app.keyholm.ctap.RpId
 import app.keyholm.ctap.UserHandle
 import app.keyholm.provider.CreationOffer
-import app.keyholm.store.DeniedNativeAppRepository
 import app.keyholm.store.PasskeyRecord
 import app.keyholm.store.PasskeyRepository
 import app.keyholm.store.Requester
+import app.keyholm.store.TrustExceptions
 import app.keyholm.store.anyExcluded
 import app.keyholm.store.readStore
 import app.keyholm.ui.common.ErrorMessages
@@ -28,7 +28,6 @@ import app.keyholm.webauthn.InvalidOptionsException
 import app.keyholm.webauthn.PackageName
 import app.keyholm.webauthn.PrfExtension
 import app.keyholm.webauthn.TrustDenial
-import app.keyholm.webauthn.TrustPolicy
 import app.keyholm.webauthn.discoverableRequested
 import app.keyholm.webauthn.parseCreationOptions
 import app.keyholm.webauthn.resolveTrustDecision
@@ -49,7 +48,7 @@ internal class RegistrationRequestResolver(
     private val context: Context,
     private val intent: Intent,
     private val passkeyRepo: PasskeyRepository,
-    private val deniedAppsRepo: DeniedNativeAppRepository,
+    private val trustExceptions: TrustExceptions,
     private val dispatcher: CoroutineDispatcher,
     private val prompts: RegistrationPrompts,
 ) {
@@ -71,15 +70,15 @@ internal class RegistrationRequestResolver(
         either {
             val options = request.options
             val rpId = RpId(options.rp.id)
-            val accepted =
-                readStore { deniedAppsRepo.accepted.first() }
+            val policy =
+                trustExceptions.policy(offer.nativeAppTrust)
                     ?: raise(RegistrationFailure.Interrupted(ErrorMessages.EXCEPTIONS_READ_FAILED))
 
             val decision =
                 context.resolveTrustDecision(
                     request.providerRequest.callingAppInfo,
                     rpId,
-                    TrustPolicy(offer.nativeAppTrust, accepted),
+                    policy,
                     dispatcher,
                     request.callingRequest.clientDataHash?.let(::ClientDataHash),
                 )
@@ -147,12 +146,9 @@ internal class RegistrationRequestResolver(
         }
 
     private suspend fun denyRegistration(denial: TrustDenial): RegistrationFailure {
-        if (denial is TrustDenial.NativeApp) {
-            val ref = denial.ref
-            deniedAppsRepo.record(ref.rpId, ref.packageName, ref.certFingerprints).onFailure {
-                log.e(it) { "couldn't record the denial" }
-                Toast.makeText(context, ErrorMessages.DENIAL_RECORD_FAILED, Toast.LENGTH_LONG).show()
-            }
+        trustExceptions.record(denial).onFailure {
+            log.e(it) { "couldn't record the denial" }
+            Toast.makeText(context, ErrorMessages.DENIAL_RECORD_FAILED, Toast.LENGTH_LONG).show()
         }
         return RegistrationFailure.NoCreateOption(denial.message)
     }

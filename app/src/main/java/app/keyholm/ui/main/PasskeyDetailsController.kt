@@ -8,12 +8,15 @@ import app.keyholm.keystore.AuthenticatorPolicy
 import app.keyholm.keystore.PasskeyKeyManager
 import app.keyholm.store.PasskeyRecord
 import app.keyholm.store.PasskeyRepository
+import app.keyholm.store.PrivilegedAppRepository
+import app.keyholm.store.readStore
 import app.keyholm.util.logger
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -48,6 +51,7 @@ sealed interface PasskeyDetails {
 class PasskeyDetailsController(
     private val context: Context,
     passkeyRepo: PasskeyRepository,
+    private val privilegedAppsRepo: PrivilegedAppRepository,
     private val scope: CoroutineScope,
     private val dispatcher: CoroutineDispatcher,
 ) {
@@ -107,5 +111,8 @@ class PasskeyDetailsController(
         details.value = PasskeyDetails.Closed
     }
 
-    suspend fun openPasskeyCallerIntent(record: PasskeyRecord): Intent = openPasskeyCallerIntent(context, record, dispatcher, log)
+    suspend fun openPasskeyCallerIntent(record: PasskeyRecord): Intent {
+        val userPrivileged = readStore { privilegedAppsRepo.accepted.first() }.orEmpty()
+        return openPasskeyCallerIntent(context, record, userPrivileged, dispatcher, log)
+    }
 }

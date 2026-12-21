@@ -8,7 +8,7 @@ import arrow.core.NonEmptySet
 import arrow.core.toNonEmptySetOrNull
 import java.time.Instant
 
-private const val MAX_DENIED_ENTRIES = 50
+internal const val MAX_DENIED_ENTRIES = 50
 
 data class DeniedNativeAppKey(
     val rpId: RpId,
@@ -26,19 +26,10 @@ data class DeniedNativeApps(
     val accepted: Map<RpId, List<AssetLinkStatement>> = emptyMap(),
 )
 
-internal fun List<AssetLinkStatement>.grants(
-    packageName: PackageName,
-    fingerprints: NonEmptySet<CertFingerprint>,
-): Boolean =
-    any { statement ->
-        statement.packageName == packageName && statement.fingerprints.containsAll(fingerprints)
-    }
-
 internal fun DeniedNativeApps.recordDenial(
     key: DeniedNativeAppKey,
     at: Instant,
 ): DeniedNativeApps {
-    if (accepted[key.rpId]?.grants(key.packageName, key.certFingerprints) == true) return this
     val count = (denied[key]?.denialCount ?: 0) + 1
     val trimmed =
         (denied + (key to DeniedNativeAppInfo(at, count)))
@@ -83,7 +74,6 @@ internal fun Map<RpId, List<AssetLinkStatement>>.toExceptionKeys(): List<DeniedN
 
 private fun Map<RpId, List<AssetLinkStatement>>.allowing(key: DeniedNativeAppKey): Map<RpId, List<AssetLinkStatement>> {
     val statements = this[key.rpId].orEmpty()
-    if (statements.grants(key.packageName, key.certFingerprints)) return this
     val (matching, others) = statements.partition { it.packageName == key.packageName }
     val fingerprints = key.certFingerprints + matching.firstOrNull()?.fingerprints.orEmpty()
     val updated = others + AssetLinkStatement(key.packageName, fingerprints)

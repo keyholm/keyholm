@@ -65,9 +65,9 @@ import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 
-private const val SECTION_TITLE_DENIED = "Denied"
-private const val SECTION_TITLE_INSTALLED_OR_APPROVED = "Installed or approved"
-private const val SECTION_TITLE_NOT_INSTALLED = "Not installed"
+internal const val SECTION_TITLE_DENIED = "Denied"
+internal const val SECTION_TITLE_INSTALLED_OR_APPROVED = "Installed or approved"
+internal const val SECTION_TITLE_NOT_INSTALLED = "Not installed"
 private const val DESCRIPTION_DENIED =
     "Allow specific app/RP combos that were denied. Only enable apps you recognise."
 private const val BUILT_IN_EXCEPTION_MESSAGE = "Built-in exceptions can't be removed."
@@ -182,7 +182,7 @@ private fun ExceptionSections(
 }
 
 @Composable
-private fun SwipeSection(
+internal fun SwipeSection(
     title: String,
     description: String? = null,
     collapsible: Boolean = false,
@@ -320,9 +320,9 @@ private fun ExceptionRow(
 private val APP_ICON_SIZE = 40.dp
 
 @Composable
-private fun ExceptionCard(
+internal fun ExceptionCard(
     packageName: PackageName,
-    supporting: String,
+    supporting: String?,
     details: List<String> = emptyList(),
 ) {
     val icon = appIcon(packageName)
@@ -337,7 +337,7 @@ private fun ExceptionCard(
                 },
             supportingContent = {
                 Column {
-                    Text(supporting, style = MaterialTheme.typography.bodySmall)
+                    if (supporting != null) Text(supporting, style = MaterialTheme.typography.bodySmall)
                     details.forEach { detail ->
                         Text(detail, style = MaterialTheme.typography.bodySmall)
                     }
@@ -354,7 +354,7 @@ private fun ExceptionCard(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SwipeBackground(dismissState: SwipeToDismissBoxState) {
+internal fun SwipeBackground(dismissState: SwipeToDismissBoxState) {
     when (dismissState.dismissDirection) {
         SwipeToDismissBoxValue.EndToStart -> {
             SwipeActionBackground(

@@ -21,11 +21,6 @@ private fun statement(
     fingerprints: NonEmptySet<String>,
 ) = AssetLinkStatement(PackageName(packageName), fingerprints.map { CertFingerprint.of(it) }.toNonEmptySet())
 
-private fun List<AssetLinkStatement>.grants(
-    packageName: String,
-    fingerprints: NonEmptySet<String>,
-) = grants(PackageName(packageName), fingerprints.map { CertFingerprint.of(it) }.toNonEmptySet())
-
 class DeniedNativeAppsTest {
     @Test
     fun `recordDenial adds a new entry with count 1`() {
@@ -54,13 +49,6 @@ class DeniedNativeAppsTest {
         assertThat(result.denied).hasSize(50)
         assertThat(result.denied.keys.map { it.packageName.value }).doesNotContain("app1")
         assertThat(result.denied.keys.map { it.packageName.value }).contains("app60")
-    }
-
-    @Test
-    fun `recordDenial is a no-op when the app is already accepted`() {
-        val accepted = DeniedNativeApps().approve(key())
-
-        assertThat(accepted.recordDenial(key(), at = Instant.ofEpochMilli(9_000))).isEqualTo(accepted)
     }
 
     @Test
@@ -163,32 +151,5 @@ class DeniedNativeAppsTest {
         assertThat(apps.exceptionKeys()).containsExactly(
             key(fingerprints = nonEmptySetOf("AA:BB", "CC:DD")),
         )
-    }
-
-    @Test
-    fun `grants is false for an empty statement list`() {
-        assertThat(emptyList<AssetLinkStatement>().grants("app.example", nonEmptySetOf("AA:BB"))).isFalse()
-    }
-
-    @Test
-    fun `grants is true when the statement covers every fingerprint`() {
-        val statements = listOf(statement("app.example", nonEmptySetOf("AA:BB", "CC:DD")))
-
-        assertThat(statements.grants("app.example", nonEmptySetOf("AA:BB", "CC:DD"))).isTrue()
-        assertThat(statements.grants("app.example", nonEmptySetOf("aa:bb"))).isTrue()
-    }
-
-    @Test
-    fun `grants is false when the statement misses a fingerprint`() {
-        val statements = listOf(statement("app.example", nonEmptySetOf("AA:BB")))
-
-        assertThat(statements.grants("app.example", nonEmptySetOf("AA:BB", "CC:DD"))).isFalse()
-    }
-
-    @Test
-    fun `grants is false for a different package`() {
-        val statements = listOf(statement("app.other", nonEmptySetOf("AA:BB")))
-
-        assertThat(statements.grants("app.example", nonEmptySetOf("AA:BB"))).isFalse()
     }
 }

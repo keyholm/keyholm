@@ -11,13 +11,11 @@ import app.keyholm.authenticator.AssertionKeyMaterial
 import app.keyholm.ctap.RpId
 import app.keyholm.settings.Settings
 import app.keyholm.settings.SettingsRepository
-import app.keyholm.store.DeniedNativeAppRepository
 import app.keyholm.store.PasskeyRecord
 import app.keyholm.store.PasskeyRepository
-import app.keyholm.store.readStore
+import app.keyholm.store.TrustExceptions
 import app.keyholm.util.logger
 import app.keyholm.webauthn.NativeAppTrust
-import app.keyholm.webauthn.TrustPolicy
 import app.keyholm.webauthn.parseRequestOptionsOrLog
 import app.keyholm.webauthn.resolveTrustDecision
 import kotlinx.coroutines.CoroutineDispatcher
@@ -33,7 +31,7 @@ internal class GetCredentialEntries(
     private val log = logger()
     private val passkeyRepo = PasskeyRepository(context)
     private val settingsRepo = SettingsRepository(context)
-    private val deniedAppsRepo = DeniedNativeAppRepository(context)
+    private val trustExceptions = TrustExceptions(context)
     private val entryBuilder =
         GetCredentialEntryBuilder(context, AssertionKeyMaterial(passkeyRepo, dispatcher)) { credentialId, preferRpName, trust ->
             credentialPendingIntent(credentialId.b64.hashCode(), credentialUri(credentialId)) {
@@ -84,8 +82,8 @@ internal class GetCredentialEntries(
         trust: NativeAppTrust,
     ): Boolean {
         if (callingAppInfo == null) return false
-        val accepted = readStore { deniedAppsRepo.accepted.first() } ?: return false
-        return context.resolveTrustDecision(callingAppInfo, rpId, TrustPolicy(trust, accepted), dispatcher).isRight()
+        val policy = trustExceptions.policy(trust) ?: return false
+        return context.resolveTrustDecision(callingAppInfo, rpId, policy, dispatcher).isRight()
     }
 
     private fun credentialPendingIntent(

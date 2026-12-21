@@ -11,6 +11,7 @@ import app.keyholm.store.encrypted.exceptions.StoreUnlockRequiredException
 import app.keyholm.store.proto.DeniedNativeAppsProto
 import app.keyholm.store.proto.MigrationPlaceholdersProto
 import app.keyholm.store.proto.PasskeyRecordsProto
+import app.keyholm.store.proto.PrivilegedAppsProto
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +38,9 @@ internal class EncryptedStores(
     val deniedNativeApps: EncryptedDataStore<DeniedNativeAppsProto> =
         encryptedDataStore(context, DENIED_NATIVE_APPS_STORE_FILE, DeniedNativeAppsSerializer, storeKeys, dispatcher)
 
+    val privilegedApps: EncryptedDataStore<PrivilegedAppsProto> =
+        encryptedDataStore(context, PRIVILEGED_APPS_STORE_FILE, PrivilegedAppsSerializer, storeKeys, dispatcher)
+
     suspend fun rotateDek(): Result<Unit> =
         try {
             rotating.withLock {
@@ -44,6 +48,7 @@ internal class EncryptedStores(
                 passkeys.reencrypt()
                 migrationPlaceholders.reencrypt()
                 deniedNativeApps.reencrypt()
+                privilegedApps.reencrypt()
                 storeKeys.dropOldDeks()
             }
             Result.success(Unit)
@@ -59,6 +64,7 @@ internal class EncryptedStores(
         passkeys.close()
         migrationPlaceholders.close()
         deniedNativeApps.close()
+        privilegedApps.close()
         storeKeys.lock()
     }
 }

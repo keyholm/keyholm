@@ -25,10 +25,9 @@ import app.keyholm.provider.PendingSignatures
 import app.keyholm.provider.credentialId
 import app.keyholm.provider.nativeAppTrust
 import app.keyholm.provider.preferRpName
-import app.keyholm.store.DeniedNativeAppRepository
 import app.keyholm.store.PasskeyRecord
 import app.keyholm.store.PasskeyRepository
-import app.keyholm.store.readStore
+import app.keyholm.store.TrustExceptions
 import app.keyholm.ui.common.CANCELLATION_ERRORS
 import app.keyholm.ui.common.CryptoPrompt
 import app.keyholm.ui.common.ErrorMessages
@@ -48,12 +47,10 @@ import app.keyholm.webauthn.DerSignature
 import app.keyholm.webauthn.PackageName
 import app.keyholm.webauthn.PrfExtension
 import app.keyholm.webauthn.SigningInput
-import app.keyholm.webauthn.TrustPolicy
 import arrow.core.Either
 import arrow.core.getOrElse
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.security.GeneralSecurityException
@@ -129,9 +126,9 @@ class Activity internal constructor(
     private val keyMaterial by lazy { SignInKeyMaterial(passkeyRepo, dispatcher) }
     private val cryptoPrompt = CryptoPrompt(this)
     private val prfPrompt by lazy { PrfPrompt(cryptoPrompt, dispatcher) }
-    private val deniedAppsRepo by lazy { DeniedNativeAppRepository(applicationContext) }
+    private val trustExceptions by lazy { TrustExceptions(applicationContext) }
     private val requestResolver by lazy {
-        SignInRequestResolver(applicationContext, intent, passkeyRepo, deniedAppsRepo, keyMaterial, dispatcher)
+        SignInRequestResolver(applicationContext, intent, passkeyRepo, trustExceptions, keyMaterial, dispatcher)
     }
     private val passwordSheet by lazy { PasswordSheet((applicationContext as Application).stores.storeKeys) }
     private val log = logger()
@@ -185,14 +182,9 @@ class Activity internal constructor(
         providerRequest: ProviderGetCredentialRequest?,
         singleTap: SingleTap.Proceeding,
     ) {
-        val accepted =
-            readStore { deniedAppsRepo.accepted.first() }
-                ?: return failGetCredential(GetCredentialInterruptedException(), ErrorMessages.EXCEPTIONS_READ_FAILED)
         val policy =
-            TrustPolicy(
-                intent.nativeAppTrust(applicationContext, dispatcher),
-                accepted,
-            )
+            trustExceptions.policy(intent.nativeAppTrust(applicationContext, dispatcher))
+                ?: return failGetCredential(GetCredentialInterruptedException(), ErrorMessages.EXCEPTIONS_READ_FAILED)
         // We reuse the single tap pending signature if possible, even though we may need to
         // reprompt.
         val signIn =

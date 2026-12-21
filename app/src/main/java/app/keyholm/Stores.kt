@@ -11,6 +11,7 @@ import app.keyholm.store.encrypted.StoreKeyRepository
 import app.keyholm.store.proto.DeniedNativeAppsProto
 import app.keyholm.store.proto.MigrationPlaceholdersProto
 import app.keyholm.store.proto.PasskeyRecordsProto
+import app.keyholm.store.proto.PrivilegedAppsProto
 
 // One DataStore per file per process, owned by Application
 class Stores(
@@ -25,6 +26,8 @@ class Stores(
     val migrationPlaceholders: DataStore<MigrationPlaceholdersProto> = encryptedStores.migrationPlaceholders
 
     val deniedNativeApps: DataStore<DeniedNativeAppsProto> = encryptedStores.deniedNativeApps
+
+    val privilegedApps: DataStore<PrivilegedAppsProto> = encryptedStores.privilegedApps
 
     val settings: DataStore<Preferences> =
         PreferenceDataStoreFactory.create(

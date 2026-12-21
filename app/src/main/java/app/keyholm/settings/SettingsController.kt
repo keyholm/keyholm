@@ -3,6 +3,7 @@ package app.keyholm.settings
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.edit
 import app.keyholm.store.DeniedNativeAppRepository
+import app.keyholm.store.PrivilegedAppRepository
 import app.keyholm.ui.common.ErrorMessages
 import app.keyholm.util.logger
 import kotlinx.coroutines.CoroutineScope
@@ -13,6 +14,7 @@ class SettingsController(
     private val repo: SettingsRepository,
     private val scope: CoroutineScope,
     private val deniedAppsRepo: DeniedNativeAppRepository,
+    private val privilegedAppsRepo: PrivilegedAppRepository,
     private val onError: (String) -> Unit,
 ) {
     private val log = logger()
@@ -39,6 +41,10 @@ class SettingsController(
         scope.launch {
             deniedAppsRepo.clearAccepted().onFailure {
                 log.e(it) { "clearing accepted apps failed" }
+                onError(ErrorMessages.SETTINGS_SAVE_FAILED)
+            }
+            privilegedAppsRepo.clearAccepted().onFailure {
+                log.e(it) { "clearing accepted privileged apps failed" }
                 onError(ErrorMessages.SETTINGS_SAVE_FAILED)
             }
         }

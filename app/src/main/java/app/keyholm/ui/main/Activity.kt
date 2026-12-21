@@ -55,6 +55,7 @@ import app.keyholm.ui.common.ErrorMessages
 import app.keyholm.ui.common.WorkingIndicator
 import app.keyholm.ui.common.rememberCryptoPrompt
 import app.keyholm.ui.main.settings.ExceptionsScreen
+import app.keyholm.ui.main.settings.PrivilegedAppsScreen
 import app.keyholm.ui.main.settings.SettingsScreen
 import app.keyholm.ui.theme.KeyholmTheme
 import app.keyholm.util.logger
@@ -76,6 +77,9 @@ private data object HelpRoute : NavKey
 
 @Serializable
 private data object ExceptionsRoute : NavKey
+
+@Serializable
+private data object PrivilegedAppsRoute : NavKey
 
 @Serializable
 private data class PasskeyDetailsRoute(
@@ -152,6 +156,7 @@ private fun mainEntryProvider(
             onBack = { backStack.removeLastOrNull() },
             onOpenHelp = { backStack.add(HelpRoute) },
             onOpenExceptions = { backStack.add(ExceptionsRoute) },
+            onOpenPrivilegedApps = { backStack.add(PrivilegedAppsRoute) },
         )
     }
     entry<HelpRoute> {
@@ -159,6 +164,12 @@ private fun mainEntryProvider(
     }
     entry<ExceptionsRoute> {
         ExceptionsScreen(
+            viewModel = viewModel,
+            onBack = { backStack.removeLastOrNull() },
+        )
+    }
+    entry<PrivilegedAppsRoute> {
+        PrivilegedAppsScreen(
             viewModel = viewModel,
             onBack = { backStack.removeLastOrNull() },
         )

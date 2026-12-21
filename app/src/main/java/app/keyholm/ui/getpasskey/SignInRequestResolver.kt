@@ -9,9 +9,9 @@ import app.keyholm.ctap.AuthenticatorData
 import app.keyholm.ctap.ClientDataHash
 import app.keyholm.ctap.RpId
 import app.keyholm.provider.credentialId
-import app.keyholm.store.DeniedNativeAppRepository
 import app.keyholm.store.PasskeyRecord
 import app.keyholm.store.PasskeyRepository
+import app.keyholm.store.TrustExceptions
 import app.keyholm.store.readStore
 import app.keyholm.ui.common.ErrorMessages
 import app.keyholm.util.logger
@@ -39,7 +39,7 @@ internal class SignInRequestResolver(
     private val context: Context,
     private val intent: Intent,
     private val passkeyRepo: PasskeyRepository,
-    private val deniedAppsRepo: DeniedNativeAppRepository,
+    private val trustExceptions: TrustExceptions,
     private val keyMaterial: SignInKeyMaterial,
     private val dispatcher: CoroutineDispatcher,
 ) {
@@ -118,9 +118,7 @@ internal class SignInRequestResolver(
         }
 
     private suspend fun recordDenial(denial: TrustDenial) {
-        if (denial !is TrustDenial.NativeApp) return
-        val ref = denial.ref
-        deniedAppsRepo.record(ref.rpId, ref.packageName, ref.certFingerprints).onFailure {
+        trustExceptions.record(denial).onFailure {
             log.e(it) { "couldn't record the denial" }
             Toast.makeText(context, ErrorMessages.DENIAL_RECORD_FAILED, Toast.LENGTH_LONG).show()
         }

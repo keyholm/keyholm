@@ -1,6 +1,7 @@
 package app.keyholm.ui.main
 
 import android.app.Application
+import android.os.Build
 import androidx.biometric.BiometricManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -24,6 +25,8 @@ import app.keyholm.store.MigrationPlaceholder
 import app.keyholm.store.MigrationRepository
 import app.keyholm.store.PasskeyRecord
 import app.keyholm.store.PasskeyRepository
+import app.keyholm.store.PrivilegedAppRepository
+import app.keyholm.store.PrivilegedApps
 import app.keyholm.store.StoredRecordException
 import app.keyholm.store.encrypted.StoreProtection
 import app.keyholm.store.isStoreLocked
@@ -33,6 +36,9 @@ import app.keyholm.ui.common.ErrorMessages
 import app.keyholm.ui.pxp.isPxpActivityEnabled
 import app.keyholm.ui.pxp.setPxpActivityEnabled
 import app.keyholm.util.logger
+import app.keyholm.webauthn.AssetLinkStatement
+import app.keyholm.webauthn.PrivilegedAllowlist
+import app.keyholm.webauthn.parsePrivilegedAllowlist
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -43,6 +49,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -102,6 +110,7 @@ sealed interface MainUiState {
         val passkeys: Stored<List<PasskeyRecord>>,
         val migrationPlaceholders: Stored<List<MigrationPlaceholder>>,
         val nativeApps: Stored<DeniedNativeApps>,
+        val privilegedApps: Stored<PrivilegedApps>,
         val details: PasskeyDetails,
         val settings: Settings,
         val pendingDeleteBatches: PendingDeleteBatches,
@@ -138,6 +147,7 @@ private data class StoresState(
     val passkeys: Stored<List<PasskeyRecord>>,
     val placeholders: Stored<List<MigrationPlaceholder>>,
     val nativeApps: Stored<DeniedNativeApps>,
+    val privilegedApps: Stored<PrivilegedApps>,
 )
 
 class MainViewModel internal constructor(
@@ -152,6 +162,7 @@ class MainViewModel internal constructor(
     private val passkeyRepo = PasskeyRepository(application)
     private val migrationRepo = MigrationRepository(application)
     private val deniedAppsRepo = DeniedNativeAppRepository(application)
+    private val privilegedAppsRepo = PrivilegedAppRepository(application)
     private val iconPackStorage = IconPackStorage(application, dispatcher, renderDispatcher)
     private val storeKeys = getApplication<KeyholmApplication>().stores.storeKeys
 
@@ -212,9 +223,16 @@ class MainViewModel internal constructor(
                 .stored(),
             migrationRepo.placeholders.onEach { placeholderDeletes.dropMissing(it) }.stored(),
             deniedAppsRepo.nativeApps.stored(),
-        ) { passkeys, placeholders, nativeApps ->
-            StoresState(passkeys, placeholders, nativeApps)
+            privilegedAppsRepo.privilegedApps.stored(),
+        ) { passkeys, placeholders, nativeApps, privilegedApps ->
+            StoresState(passkeys, placeholders, nativeApps, privilegedApps)
         }
+
+    val builtInPrivilegedApps: StateFlow<List<AssetLinkStatement>> =
+        flow {
+            val allowlist = PrivilegedAllowlist.load(application, dispatcher)
+            emit(parsePrivilegedAllowlist(allowlist, userdebugBuild = Build.TYPE == "userdebug"))
+        }.flowOn(dispatcher).stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     internal val lock =
         LockController(storeKeys, viewModelScope) {
@@ -234,7 +252,7 @@ class MainViewModel internal constructor(
     val placeholderDeletes =
         PendingDeleteController(PlaceholderPendingDeletes(migrationRepo), viewModelScope, dispatcher, reportError)
 
-    val details = PasskeyDetailsController(application, passkeyRepo, viewModelScope, dispatcher)
+    val details = PasskeyDetailsController(application, passkeyRepo, privilegedAppsRepo, viewModelScope, dispatcher)
 
     val uiState: StateFlow<MainUiState> =
         combine(
@@ -250,6 +268,7 @@ class MainViewModel internal constructor(
                 passkeys = stores.passkeys,
                 migrationPlaceholders = stores.placeholders,
                 nativeApps = stores.nativeApps,
+                privilegedApps = stores.privilegedApps,
                 details = openDetails,
                 settings = settingsState.settings,
                 pendingDeleteBatches = pendingDeleteBatches,
@@ -262,7 +281,7 @@ class MainViewModel internal constructor(
         )
 
     val settings =
-        SettingsController(settingsRepo, viewModelScope, deniedAppsRepo, reportError)
+        SettingsController(settingsRepo, viewModelScope, deniedAppsRepo, privilegedAppsRepo, reportError)
 
     val imports = ImportReviewController(migrationRepo, passkeyRepo, viewModelScope)
 
@@ -344,6 +363,23 @@ class MainViewModel internal constructor(
                         NativeAppExceptionAction.APPROVE -> deniedAppsRepo.accept(key)
                         NativeAppExceptionAction.DISMISS -> deniedAppsRepo.dismiss(key)
                         NativeAppExceptionAction.REVOKE -> deniedAppsRepo.revoke(key)
+                    }
+                }
+            if (!applied) reportError(ErrorMessages.UPDATE_FAILED)
+        }
+    }
+
+    fun applyPrivilegedApp(
+        app: AssetLinkStatement,
+        action: NativeAppExceptionAction,
+    ) {
+        viewModelScope.launch {
+            val applied =
+                writeStore {
+                    when (action) {
+                        NativeAppExceptionAction.APPROVE -> privilegedAppsRepo.accept(app)
+                        NativeAppExceptionAction.DISMISS -> privilegedAppsRepo.dismiss(app)
+                        NativeAppExceptionAction.REVOKE -> privilegedAppsRepo.revoke(app)
                     }
                 }
             if (!applied) reportError(ErrorMessages.UPDATE_FAILED)

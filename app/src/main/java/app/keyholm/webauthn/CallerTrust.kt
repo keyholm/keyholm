@@ -49,6 +49,11 @@ internal sealed interface TrustDenial {
         val ref: DeniedNativeAppRef,
     ) : TrustDenial
 
+    data class PrivilegedApp(
+        override val message: String,
+        val app: AssetLinkStatement,
+    ) : TrustDenial
+
     data class Other(
         override val message: String,
     ) : TrustDenial
@@ -57,6 +62,7 @@ internal sealed interface TrustDenial {
 internal data class TrustPolicy(
     val trust: NativeAppTrust,
     val userAccepted: Map<RpId, List<AssetLinkStatement>>,
+    val privileged: List<AssetLinkStatement>,
 )
 
 internal data class DeniedNativeAppRef(
@@ -131,9 +137,24 @@ internal suspend fun Context.resolveTrustDecision(
     providedHash: ClientDataHash? = null,
 ): Either<TrustDenial, Caller.Trusted> {
     val allowlist = PrivilegedAllowlist.load(applicationContext, dispatcher)
-    val caller = callingAppInfo.resolveCaller(allowlist, providedHash)
     val pkg = PackageName(callingAppInfo.packageName)
     val signingInfo = callingAppInfo.signingInfo
+    val builtIn = callingAppInfo.resolveCaller(allowlist, providedHash)
+    val userPrivileged = policy.privileged.firstOrNull { it.packageName == pkg }
+    val caller =
+        if (builtIn is Caller.Untrusted && userPrivileged != null) {
+            callingAppInfo.resolveCaller(userPrivileged.toPrivilegedAllowlist(), providedHash)
+        } else {
+            builtIn
+        }
+    if (caller is Caller.Untrusted && callingAppInfo.isOriginPopulated()) {
+        val fingerprints =
+            privilegedSignerFingerprints(signingInfo)
+                ?: return Either.Left(TrustDenial.Other(ErrorMessages.CALLER_UNVERIFIED))
+        return Either.Left(
+            TrustDenial.PrivilegedApp(ErrorMessages.CALLER_UNVERIFIED, AssetLinkStatement(pkg, fingerprints)),
+        )
+    }
     val communityLinks =
         when (val trust = policy.trust) {
             is NativeAppTrust.Community -> trust.assetLinksByDomain
@@ -166,7 +187,7 @@ object PrivilegedAllowlist {
 
 private fun ByteArray.toColonHex(): String = joinToString(":") { "%02X".format(Locale.ROOT, it) }
 
-private fun Signature.fingerprint(): CertFingerprint = CertFingerprint.of(sha256(toByteArray()).toColonHex())
+internal fun Signature.fingerprint(): CertFingerprint = CertFingerprint.of(sha256(toByteArray()).toColonHex())
 
 fun callerSignerFingerprints(signingInfo: SigningInfo): NonEmptySet<CertFingerprint>? {
     val signers = signingInfo.apkContentsSigners.orEmpty().asList()

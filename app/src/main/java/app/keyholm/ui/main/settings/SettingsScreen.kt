@@ -81,19 +81,45 @@ private fun StatusSection(uiState: MainUiState.Ready) {
     }
 }
 
+private const val DESCRIPTION_TRUST_BEHAVIOR = "Additional apps can be added to the embedded lists."
+
 @Composable
 private fun NativeAppTrustSection(
     uiState: MainUiState.Ready,
     onOpenExceptions: () -> Unit,
+    onOpenPrivilegedApps: () -> Unit,
 ) {
-    Section(title = SECTION_TITLE_TRUST_BEHAVIOR) {
+    Section(title = SECTION_TITLE_TRUST_BEHAVIOR, description = DESCRIPTION_TRUST_BEHAVIOR) {
         item { shape -> NativeAppTrustRow(uiState, onOpenExceptions, shape) }
+        item { shape -> PrivilegedAppsRow(uiState, shape, onOpenPrivilegedApps) }
+    }
+}
+
+private const val DESCRIPTION_PRIVILEGED_APPS = "Privileged apps can be clients for any RP."
+
+@Composable
+private fun PrivilegedAppsRow(
+    uiState: MainUiState.Ready,
+    shape: Shape,
+    onOpenPrivilegedApps: () -> Unit,
+) {
+    val privilegedApps = uiState.privilegedApps
+    val undecided = if (privilegedApps is Stored.Available) privilegedApps.value.denied.size else 0
+    ListItem(
+        selected = false,
+        onClick = onOpenPrivilegedApps,
+        supportingContent = { Text(DESCRIPTION_PRIVILEGED_APPS, style = MaterialTheme.typography.bodySmall) },
+        trailingContent = { if (undecided > 0) Badge { Text(undecided.toString()) } },
+        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
+        verticalAlignment = Alignment.CenterVertically,
+        shapes = ListItemDefaults.shapes(shape = shape),
+    ) {
+        Text(TITLE_PRIVILEGED_APPS)
     }
 }
 
 private const val LABEL_NATIVE_APPS = "Apps"
-private const val DESCRIPTION_COMMUNITY =
-    "Trusts Digital Asset Links for a built-in list of RPs.\nTap to manage custom trusted apps."
+private const val DESCRIPTION_NATIVE_APPS = "Listed in Digital Asset Links for some RPs."
 
 @Composable
 private fun NativeAppTrustRow(
@@ -106,7 +132,7 @@ private fun NativeAppTrustRow(
     ListItem(
         selected = false,
         onClick = onOpenExceptions,
-        supportingContent = { Text(DESCRIPTION_COMMUNITY, style = MaterialTheme.typography.bodySmall) },
+        supportingContent = { Text(DESCRIPTION_NATIVE_APPS, style = MaterialTheme.typography.bodySmall) },
         trailingContent = { if (undecided > 0) Badge { Text(undecided.toString()) } },
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         verticalAlignment = Alignment.CenterVertically,
@@ -142,6 +168,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenHelp: () -> Unit,
     onOpenExceptions: () -> Unit,
+    onOpenPrivilegedApps: () -> Unit,
     viewModel: MainViewModel = viewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -161,7 +188,7 @@ fun SettingsScreen(
             StatusSection(uiState)
             SecuritySection(uiState, viewModel)
             InterfaceSection(uiState, viewModel)
-            NativeAppTrustSection(uiState, onOpenExceptions)
+            NativeAppTrustSection(uiState, onOpenExceptions, onOpenPrivilegedApps)
             KeyCreationSection(uiState, viewModel)
             AlgorithmSection(uiState, viewModel)
             AccountMigrationSection(uiState, viewModel, context)
