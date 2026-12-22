@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+#MISE description="Replace the vendored community asset links with the current .well-known/assetlinks.json of each relying party in app/community_rp_domains.txt"
+set -euo pipefail
+entries=$(mktemp)
+trap 'rm -f "$entries"' EXIT
+
+sed --expression='s/[[:space:]]//g' --expression='/^#/d' --expression='/^$/d' \
+  app/community_rp_domains.txt |
+  while read -r domain; do
+    echo "fetching $domain"
+    curl --fail --silent --show-error --location \
+      --retry 5 --retry-delay 2 --retry-connrefused --max-time 30 \
+      "https://$domain/.well-known/assetlinks.json" |
+      jq --compact-output --arg d "$domain" \
+        '{($d): (arrays // error("\($d) did not serve a JSON array"))}' >> "$entries"
+  done
+jq --slurp 'add // {}' "$entries" > app/src/main/assets/community_assetlinks.json

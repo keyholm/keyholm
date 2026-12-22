@@ -88,25 +88,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install: false
       - name: Render each community relying party's asset links
-        run: |
-          set -euo pipefail
-          entries=$(mktemp)
-          sed --expression='s/[[:space:]]//g' --expression='/^#/d' --expression='/^$/d' \
-            app/community_rp_domains.txt |
-            while read -r domain; do
-              echo "fetching $domain"
-              curl --fail --silent --show-error --location \
-                --retry 5 --retry-delay 2 --retry-connrefused --max-time 30 \
-                "https://$domain/.well-known/assetlinks.json" |
-                jq --compact-output --arg d "$domain" \
-                  '{($d): (arrays // error("\($d) did not serve a JSON array"))}' >> "$entries"
-            done
-          jq --slurp 'add // {}' "$entries" > /tmp/community_assetlinks.json
+        run: mise run vendor-community-assetlinks
+        env:
+          MISE_TASK_RUN_AUTO_INSTALL: "false"
       - name: Compare against the vendored copy
         id: diff
         run: |
-          if diff --brief /tmp/community_assetlinks.json app/src/main/assets/community_assetlinks.json >/dev/null; then
+          if git diff --quiet -- app/src/main/assets/community_assetlinks.json; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
@@ -116,7 +108,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp /tmp/community_assetlinks.json app/src/main/assets/community_assetlinks.json
           branch="update-community-assetlinks-$(date +%Y%m%d)"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
