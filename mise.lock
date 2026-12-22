@@ -60,9 +60,9 @@ specifiers = ["latest"]
 uv = { path = ".mise/locks/pypi-yq/4.4.5", digest = "sha256:3ada1419d18ff33e4e020d268ed3e26dabfde8b809ca91cd7fb3bf16d43e0204" }
 
 [[tools.rust]]
-version = "1.99.1"
+version = "1.100.1"
 backend = "core:rust"
-specifiers = ["1.99.1"]
+specifiers = ["1.100.1"]
 
 [tools.rust.options]
 components = "clippy"

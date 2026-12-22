@@ -1,7 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended", "helpers:pinGitHubActionDigests", "schedule:weekly"],
-  "enabledManagers": ["cargo", "gradle", "gradle-wrapper", "github-actions", "mise", "custom.regex", "custom.jsonata"],
+  "enabledManagers": ["cargo", "gradle", "gradle-wrapper", "github-actions", "mise", "rust-toolchain", "custom.regex", "custom.jsonata"],
   "customDatasources": {
     "android-ndk": {
       "defaultRegistryUrlTemplate": "https://dl.google.com/android/repository/repository2-1.xml",
