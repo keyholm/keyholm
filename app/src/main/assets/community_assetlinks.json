@@ -489,6 +489,1031 @@
       }
     }
   ],
+  "intuit.com": [
+    {
+      "relation": [
+        "delegate_permission/common.handle_all_urls",
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.intuit.spc.authorization.demo",
+        "sha256_cert_fingerprints": [
+          "F4:1A:C8:7F:A2:DE:55:66:10:1E:25:13:8B:D3:F2:DA:A6:7C:01:46:7B:80:76:C9:E1:FC:61:32:E5:C6:7D:83"
+        ]
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.handle_all_urls",
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.intuit.turbotax.mobile",
+        "sha256_cert_fingerprints": [
+          "92:CE:08:A3:64:4A:D4:8B:76:E8:A0:D9:3C:D3:66:F2:77:12:07:47:05:98:B2:DC:3E:E1:58:18:08:AD:2B:01",
+          "F3:9F:81:55:D0:FE:3D:A8:B9:4E:EE:EE:87:73:9B:CA:00:8B:04:EC:07:8D:3A:37:B0:F1:33:5A:3C:49:F8:7F"
+        ]
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.handle_all_urls",
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.intuit.qbes.mobilescanner",
+        "sha256_cert_fingerprints": [
+          "F3:9F:81:55:D0:FE:3D:A8:B9:4E:EE:EE:87:73:9B:CA:00:8B:04:EC:07:8D:3A:37:B0:F1:33:5A:3C:49:F8:7F",
+          "CC:19:42:CC:11:CF:3D:88:A5:78:36:13:F8:B3:84:5D:B3:96:C7:1A:73:21:40:42:CF:72:F8:21:1F:2F:EC:07",
+          "96:2A:6D:80:87:6A:29:FD:89:6F:2C:0B:FE:E2:4E:9A:EC:B0:60:4D:5F:07:83:1E:E0:7C:FD:8E:20:AE:89:5D"
+        ]
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.handle_all_urls",
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.tsheets.android.hammerhead",
+        "sha256_cert_fingerprints": [
+          "92:CE:08:A3:64:4A:D4:8B:76:E8:A0:D9:3C:D3:66:F2:77:12:07:47:05:98:B2:DC:3E:E1:58:18:08:AD:2B:01",
+          "86:52:3A:78:6B:A3:63:B6:ED:DC:43:C7:3D:C7:7A:14:0A:20:3A:C2:AE:C1:FA:A5:4F:2A:90:B5:BF:52:F9:4C",
+          "8C:A9:AB:71:1F:74:28:D1:D1:35:32:DD:73:A0:21:F6:76:53:4C:B0:04:4D:D5:AD:F0:05:AA:87:5E:B9:30:01"
+        ]
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.handle_all_urls",
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.intuit.quickbooks",
+        "sha256_cert_fingerprints": [
+          "92:CE:08:A3:64:4A:D4:8B:76:E8:A0:D9:3C:D3:66:F2:77:12:07:47:05:98:B2:DC:3E:E1:58:18:08:AD:2B:01",
+          "A9:93:A5:D3:A8:E0:D4:4E:97:08:A5:F6:A4:14:3F:8F:24:7A:28:54:F6:03:43:9D:B5:63:21:D6:D4:0D:20:60",
+          "F3:9F:81:55:D0:FE:3D:A8:B9:4E:EE:EE:87:73:9B:CA:00:8B:04:EC:07:8D:3A:37:B0:F1:33:5A:3C:49:F8:7F"
+        ]
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.handle_all_urls",
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.intuit.android.i4emobileandroid",
+        "sha256_cert_fingerprints": [
+          "9D:84:5F:BE:7B:21:40:DE:33:C1:57:C9:03:F6:61:73:B3:C7:26:F3:F1:E6:0A:19:E6:69:D7:AD:2D:61:D2:33",
+          "3E:4C:6E:09:A1:C4:0C:15:AA:D2:7A:61:C0:E5:C9:D8:97:5A:77:12:B0:34:3C:63:8F:83:D9:74:31:E1:D7:AB"
+        ]
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.handle_all_urls",
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.intuit.intuitgopayment",
+        "sha256_cert_fingerprints": [
+          "F3:9F:81:55:D0:FE:3D:A8:B9:4E:EE:EE:87:73:9B:CA:00:8B:04:EC:07:8D:3A:37:B0:F1:33:5A:3C:49:F8:7F",
+          "17:3F:1E:9B:0C:41:A8:00:FB:5F:A4:0B:CA:28:91:9B:8A:D6:86:70:79:FB:6C:6C:7D:93:07:8A:18:02:DE:2F"
+        ]
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.handle_all_urls",
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.intuit.intuitgopayment.debug",
+        "sha256_cert_fingerprints": [
+          "17:3F:1E:9B:0C:41:A8:00:FB:5F:A4:0B:CA:28:91:9B:8A:D6:86:70:79:FB:6C:6C:7D:93:07:8A:18:02:DE:2F"
+        ]
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "namespace": "web",
+        "site": "https://app.qbo.intuit.com"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "namespace": "web",
+        "site": "https://accounts.intuit.com"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.handle_all_urls",
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.intuit.iccsmb",
+        "sha256_cert_fingerprints": [
+          "A2:FF:DA:C7:EA:3C:62:9B:A8:C6:C2:FE:AC:10:C6:F2:C1:4D:AC:BF:DC:36:B7:9A:CC:36:79:EF:99:69:94:6C",
+          "5B:23:74:A2:C8:4A:43:A4:65:1D:2D:6F:89:0E:41:CF:29:9F:D2:2D:32:3B:35:D4:34:19:32:FD:4B:59:AC:3D"
+        ]
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.handle_all_urls",
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.intuit.iccsmb.stage",
+        "sha256_cert_fingerprints": [
+          "A2:FF:DA:C7:EA:3C:62:9B:A8:C6:C2:FE:AC:10:C6:F2:C1:4D:AC:BF:DC:36:B7:9A:CC:36:79:EF:99:69:94:6C",
+          "BE:1E:12:2F:15:AA:61:C6:F3:CE:D8:1D:C7:CB:7E:DE:0C:7B:21:57:97:8A:66:4C:0C:E3:28:EF:41:8A:C2:70"
+        ]
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.handle_all_urls",
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.mailchimp.mailchimp",
+        "sha256_cert_fingerprints": [
+          "5C:BE:48:1D:F0:18:01:F7:FD:DB:7B:A9:03:AA:1B:34:04:59:6E:ED:06:19:C5:AC:8A:F7:3A:6B:09:2B:20:66",
+          "69:52:07:7A:79:EB:2C:54:82:12:5B:57:B1:27:6E:32:AC:34:53:3C:2C:40:E1:65:6A:5D:F8:DA:FE:85:5F:A6"
+        ]
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.handle_all_urls",
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.mailchimp.mailchimp.debug",
+        "sha256_cert_fingerprints": [
+          "5C:BE:48:1D:F0:18:01:F7:FD:DB:7B:A9:03:AA:1B:34:04:59:6E:ED:06:19:C5:AC:8A:F7:3A:6B:09:2B:20:66"
+        ]
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.handle_all_urls",
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "ca.intuit.tto.mobile",
+        "sha256_cert_fingerprints": [
+          "9B:4D:BB:A8:D3:AC:DC:0E:82:8B:99:31:60:75:C1:47:C7:21:7B:54:B9:8A:6D:B6:2C:7F:25:25:3C:97:73:50",
+          "33:4B:E7:39:AF:CF:93:4E:2B:16:CA:61:68:AE:A2:1B:1D:DC:E7:97:06:D8:8A:C4:45:6C:6A:98:56:A9:48:95"
+        ]
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.handle_all_urls",
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.creditkarma.mobile.beta.debug",
+        "sha256_cert_fingerprints": [
+          "AE:65:71:76:76:30:9D:DF:37:37:BB:AF:58:0F:60:4F:88:AB:47:1D:F1:99:DA:70:CE:5C:9A:C1:3C:59:61:33"
+        ]
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.handle_all_urls",
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.creditkarma.mobile",
+        "sha256_cert_fingerprints": [
+          "F5:AE:93:64:52:4D:92:BE:9E:B4:36:EB:74:36:D7:C9:EF:A9:E1:B4:E8:23:B0:DB:6B:C3:98:9A:4D:84:D0:BF"
+        ]
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.handle_all_urls",
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.intuit.igs",
+        "sha256_cert_fingerprints": [
+          "F5:EC:A2:54:AE:5C:28:F2:9D:74:67:B6:3F:DA:31:3B:8F:C8:B1:65:E7:80:97:1F:51:C1:76:9A:54:08:DE:BA",
+          "0A:51:D1:69:33:3C:7C:0D:8F:EC:2F:66:0E:4A:B4:FB:1D:02:5A:92:6C:76:58:E6:FE:E3:5F:68:F1:35:78:51",
+          "4B:52:3C:9F:2D:38:89:B0:00:E4:A0:AE:0B:B1:60:46:94:C2:85:DA:92:C7:A7:87:52:E9:A5:C5:A1:08:B5:F3"
+        ]
+      }
+    }
+  ],
+  "kayak.com": [
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds",
+        "delegate_permission/common.handle_all_urls"
+      ],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.kayak.android",
+        "sha256_cert_fingerprints": [
+          "06:AB:9E:16:16:A9:CA:BB:AB:8E:00:36:95:FF:88:47:31:36:96:0B:A8:33:14:0F:55:0A:BD:06:A5:41:81:0E",
+          "2A:CF:92:FB:4A:9C:BC:FC:D8:5A:A3:D7:A4:CC:53:78:3C:07:5B:23:DD:C1:80:D1:E0:87:EA:2F:86:9E:DA:6F",
+          "EB:C5:31:A0:51:E0:96:EC:62:B9:9B:D5:66:03:CA:81:02:01:16:30:CB:84:95:40:B9:5A:EE:E9:9A:3B:89:57"
+        ]
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds",
+        "delegate_permission/common.handle_all_urls"
+      ],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.kayak.android.business.enterprise",
+        "sha256_cert_fingerprints": [
+          "06:AB:9E:16:16:A9:CA:BB:AB:8E:00:36:95:FF:88:47:31:36:96:0B:A8:33:14:0F:55:0A:BD:06:A5:41:81:0E",
+          "7A:2E:8C:D0:19:62:4C:BB:05:F5:88:D5:6F:47:2F:90:8B:EE:C4:45:D4:0C:87:D4:45:74:AC:4C:42:92:7D:4C",
+          "DE:AC:C2:E6:D7:EE:78:B0:9E:27:FC:CB:23:0D:90:35:02:49:60:A0:99:44:04:AD:C5:F9:08:DA:E0:02:72:12"
+        ]
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.de",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.en.kayak.de",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.com.pr",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.com.hk",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.tw.kayak.com",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.pt",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.com.hn",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.dk",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.com.py",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.com.do",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.ua.kayak.com",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.co.id",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.ie",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.com",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.es.kayak.com",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.com.ec",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.il.kayak.com",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.he.kayak.com",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.ae",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.com.uy",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.co.in",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.za.kayak.com",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.it",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.com.mx",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.com.my",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.es",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.cat",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.co.ve",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.com.ar",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.at.kayak.com",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.com.au",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.vn.kayak.com",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.com.ni",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.ro.kayak.com",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.nl",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.no",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.fr.be.kayak.com",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.be.kayak.com",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.fi.kayak.com",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.co.jp",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.fr",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.nz.kayak.com",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.bo",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.sa",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.en.kayak.sa",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.com.br",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.se",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.sg",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.co.uk",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.ca.kayak.com",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.fr.ca.kayak.com",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.com.sv",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.fr.kayak.ch",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.ch",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.co.kr",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.cl",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.gr.kayak.com",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.com.co",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.com.gt",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.co.cr",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.com.pa",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.co.th",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.en.kayak.co.th",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.com.pe",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.cz.kayak.com",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.com.ph",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.pl",
+        "namespace": "web"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "site": "https://www.kayak.com.tr",
+        "namespace": "web"
+      }
+    }
+  ],
+  "kraken.com": [
+    {
+      "relation": [
+        "delegate_permission/common.handle_all_urls",
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "namespace": "web",
+        "site": "https://kraken.com"
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.handle_all_urls",
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.kraken.invest.app",
+        "sha256_cert_fingerprints": [
+          "40:AB:4B:44:11:60:00:25:83:A3:62:45:FE:36:11:7D:2A:BF:CF:12:D1:E3:CC:F8:9D:A5:D6:F4:95:19:7B:0E",
+          "61:CF:C4:4E:FF:55:C4:28:27:6D:9C:25:C9:02:EA:B5:CF:68:D7:1A:BF:BC:7C:70:7A:5F:AE:AC:55:27:41:CB",
+          "E6:4B:34:B8:A9:B4:5E:84:4D:A0:46:79:33:F0:DF:2B:9C:50:A6:D1:13:1D:98:20:4D:7F:D2:7E:72:34:35:35"
+        ]
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.handle_all_urls",
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.kraken.trade",
+        "sha256_cert_fingerprints": [
+          "7E:4F:CE:B3:D5:45:15:AD:6B:59:54:96:81:EA:F9:E2:66:6B:2A:DA:37:77:32:C0:EC:F8:DF:6C:82:59:E3:84",
+          "28:BF:1D:0E:6D:CF:31:9B:42:4B:2A:00:8B:71:32:F8:20:CB:EC:BF:A1:B6:2F:A8:84:38:D4:9C:99:EA:3E:2A",
+          "43:A8:A3:9D:54:13:30:F5:FE:DF:9C:3B:35:7C:9E:88:C7:52:2B:29:68:98:96:D4:24:D8:EF:48:DA:21:D6:8C"
+        ]
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.handle_all_urls",
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.kraken.pay.app",
+        "sha256_cert_fingerprints": [
+          "E1:F3:8B:5E:D6:8D:07:A0:43:D6:1E:7D:3A:4E:10:F4:31:6C:A4:C6:9D:B0:0B:E8:55:DC:0F:9C:32:94:33:57",
+          "61:CF:C4:4E:FF:55:C4:28:27:6D:9C:25:C9:02:EA:B5:CF:68:D7:1A:BF:BC:7C:70:7A:5F:AE:AC:55:27:41:CB",
+          "36:B4:19:31:8C:D8:D5:38:12:C9:22:21:E4:36:D8:76:9F:DC:7C:98:5C:12:22:ED:09:99:AF:03:E6:AC:BE:85"
+        ]
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.handle_all_urls"
+      ],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.kraken.superwallet",
+        "sha256_cert_fingerprints": [
+          "DC:29:A1:C1:C7:A0:96:D6:02:A8:06:2E:34:af:6B:69:6D:30:8C:FF:37:B0:78:ae:51:C0:83:2D:21:01:51:44",
+          "DB:26:6E:51:82:A7:9D:C8:F7:FE:D7:CF:E3:61:C3:FE:01:80:62:83:B2:03:26:AC:83:6C:9A:49:80:5B:A8:63"
+        ]
+      }
+    }
+  ],
+  "openai.com": [
+    {
+      "relation": [
+        "delegate_permission/common.handle_all_urls",
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.openai.chatgpt",
+        "sha256_cert_fingerprints": [
+          "B2:4F:4B:FB:B3:CF:29:3F:93:87:03:B9:D8:70:27:C1:10:2C:C3:6D:C4:FA:20:69:10:E0:89:27:DB:40:47:3C"
+        ]
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.handle_all_urls",
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.openai.chatgpt.internal",
+        "sha256_cert_fingerprints": [
+          "C2:BE:4B:72:64:44:73:3E:F7:02:95:69:A3:DD:8F:24:F3:2A:4C:51:80:31:66:35:17:83:A9:96:13:0B:07:D3",
+          "7F:98:C7:5C:88:61:22:0B:86:E0:0D:C4:CF:C3:56:CD:1C:B6:6C:A7:D0:E2:70:C3:82:2B:4A:39:64:B9:EA:A3"
+        ]
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.handle_all_urls",
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.openai.chatgpt.debug",
+        "sha256_cert_fingerprints": [
+          "C0:3F:24:4A:95:26:1D:C2:88:E8:3F:75:48:DC:32:78:3E:7C:AC:AF:7E:10:A7:C5:1C:AB:74:76:14:C2:82:C1"
+        ]
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.handle_all_urls",
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.openai.chatgpt.internal.debug",
+        "sha256_cert_fingerprints": [
+          "C0:3F:24:4A:95:26:1D:C2:88:E8:3F:75:48:DC:32:78:3E:7C:AC:AF:7E:10:A7:C5:1C:AB:74:76:14:C2:82:C1"
+        ]
+      }
+    },
+    {
+      "relation": [
+        "delegate_permission/common.handle_all_urls",
+        "delegate_permission/common.get_login_creds"
+      ],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.openai.chatgpt.alpha",
+        "sha256_cert_fingerprints": [
+          "E2:72:DF:92:1D:BC:DE:9D:35:04:EC:FD:3F:D0:D2:0C:52:33:A4:E6:13:F1:EE:4D:B6:B3:07:47:DC:64:B9:D3"
+        ]
+      }
+    }
+  ],
   "revolut.com": [
     {
       "relation": [
