@@ -39,8 +39,29 @@ class AssetLinksTest {
     }
 
     @Test
-    fun `parseAssetLinkStatements drops a statement without get_login_creds relation`() {
+    fun `parseAssetLinkStatements keeps a valid handle_all_urls android_app statement`() {
         val json = statementJson(relations = listOf("delegate_permission/common.handle_all_urls"))
+
+        assertThat(parseAssetLinkStatements("[$json]")).containsExactly(expectedStatement)
+    }
+
+    @Test
+    fun `parseAssetLinkStatements keeps a handle_all_urls statement when another app has get_login_creds`() {
+        val urlsOnly =
+            statementJson(
+                relations = listOf("delegate_permission/common.handle_all_urls"),
+                packageName = "app.other",
+            )
+
+        assertThat(parseAssetLinkStatements("[${statementJson()},$urlsOnly]")).containsExactly(
+            expectedStatement,
+            AssetLinkStatement(PackageName("app.other"), nonEmptySetOf(CertFingerprint.of(FINGERPRINT))),
+        )
+    }
+
+    @Test
+    fun `parseAssetLinkStatements drops a statement with neither get_login_creds nor handle_all_urls relation`() {
+        val json = statementJson(relations = listOf("delegate_permission/common.use_as_origin"))
 
         assertThat(parseAssetLinkStatements("[$json]")).isEmpty()
     }

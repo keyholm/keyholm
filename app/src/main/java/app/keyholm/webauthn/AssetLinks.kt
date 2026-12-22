@@ -14,6 +14,7 @@ import kotlinx.serialization.json.Json
 import java.io.IOException
 
 private const val RELATION_GET_LOGIN_CREDS = "delegate_permission/common.get_login_creds"
+private const val RELATION_HANDLE_ALL_URLS = "delegate_permission/common.handle_all_urls"
 private const val NAMESPACE_ANDROID_APP = "android_app"
 private const val ASSETS_FILE = "community_assetlinks.json"
 
@@ -37,9 +38,11 @@ private data class RawStatement(
 
 private val json = Json { ignoreUnknownKeys = true }
 
+private val acceptedRelations = setOf(RELATION_GET_LOGIN_CREDS, RELATION_HANDLE_ALL_URLS)
+
 private fun List<RawStatement>.toAssetLinkStatements(): List<AssetLinkStatement> =
     mapNotNull { statement ->
-        if (RELATION_GET_LOGIN_CREDS !in statement.relation) return@mapNotNull null
+        if (statement.relation.none { it in acceptedRelations }) return@mapNotNull null
         if (statement.target.namespace != NAMESPACE_ANDROID_APP) return@mapNotNull null
         val packageName = statement.target.packageName.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
         val fingerprints =
