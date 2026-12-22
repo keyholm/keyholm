@@ -1003,6 +1003,30 @@
     {
       "type": "android",
       "info": {
+        "package_name": "com.aloha.browser",
+        "signatures": [
+          {
+            "build": "release",
+            "cert_fingerprint_sha256": "12:36:88:A4:7F:71:83:91:65:FF:60:44:CD:3B:E2:16:8D:1F:A4:CD:28:3C:80:37:61:2C:0B:0A:20:46:77:01"
+          }
+        ]
+      }
+    },
+    {
+      "type": "android",
+      "info": {
+        "package_name": "com.alohamobile.browser",
+        "signatures": [
+          {
+            "build": "release",
+            "cert_fingerprint_sha256": "12:36:88:A4:7F:71:83:91:65:FF:60:44:CD:3B:E2:16:8D:1F:A4:CD:28:3C:80:37:61:2C:0B:0A:20:46:77:01"
+          }
+        ]
+      }
+    },
+    {
+      "type": "android",
+      "info": {
         "package_name": "com.iode.firefox",
         "signatures": [
           {
