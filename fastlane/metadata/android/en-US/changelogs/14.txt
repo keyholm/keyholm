@@ -1,0 +1,5 @@
+- Simplified native app trust behavior: always uses built in list of exceptions
+
+  Allow all/Deny all are gone, it's still possible to add unknown app/RP combos as exceptions
+- Digital Asset Links interpretation has been loosened to be more in line with actual behavior
+  from Google so more apps can be automatically trusted.
