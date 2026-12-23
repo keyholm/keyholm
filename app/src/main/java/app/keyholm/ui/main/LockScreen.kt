@@ -2,6 +2,7 @@ package app.keyholm.ui.main
 
 import androidx.biometric.AuthenticationRequest
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -35,9 +36,17 @@ internal fun LockScreen(
     locked: Lock,
 ) {
     when (locked) {
-        Lock.NeedPassword -> PasswordUnlock(Modifier.fillMaxSize(), onUnlocked = viewModel.lock::passwordUnlocked)
-        Lock.NeedPrompt -> PromptUnlock(viewModel, cryptoPrompt)
-        Lock.None -> Unit
+        Lock.NeedPassword -> {
+            PasswordUnlock(Modifier.fillMaxSize().imePadding(), onUnlocked = viewModel.lock::passwordUnlocked)
+        }
+
+        Lock.NeedPrompt -> {
+            PromptUnlock(viewModel, cryptoPrompt)
+        }
+
+        Lock.None -> {
+            Unit
+        }
     }
 }
 
@@ -71,7 +80,7 @@ private fun PromptUnlock(
         unlock()
     }
 
-    LockedLayout(Modifier.fillMaxSize()) {
+    LockedLayout(Modifier.fillMaxSize().imePadding()) {
         unavailable?.let {
             Text(
                 it,
