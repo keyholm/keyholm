@@ -164,10 +164,17 @@ private val HELP_BODY_TRUST_BEHAVIOR =
     Instead, any time an app is denied, it appears under $TITLE_EXCEPTIONS and can be allowed or forgotten.
 
     In addition, Keyholm embeds a set of Digital Asset Links at build time for a community-maintained set of RPs.
+
     Please open an issue/PR against the repo to add your apps/RPs to the set!
 
     The Digital Asset Links paradigm is a client-side UX improvement. In any case,
     Keyholm embeds the fingerprint of the native app's signing key in its response that the RP can and should check.
+
+    Browsers aren't covered by this paradigm. They are privileged apps because they are allowed to handle WebAuthn for _any_ relying party.
+    We embed the Google-maintained privileged allowlist and supplement it with Bitwarden's community-maintained list.
+
+    For any case that wouldn't fit either of those, you can add your own exceptions. The flow is the same as with normal apps.
+    A privileged request is first denied, it shows up in the list of denials under Settings and you can approve that app as privileged or forget it.
     """.trimIndent()
 
 private val HELP_BODY_KEY_CREATION =
