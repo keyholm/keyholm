@@ -164,7 +164,7 @@ dependencies {
     implementation("com.upokecenter:cbor:4.5.6")
     implementation("co.touchlab:kermit:2.2.1")
     implementation("io.arrow-kt:arrow-core:2.4.0")
-    implementation("com.squareup.okio:okio:3.18.2")
+    implementation("com.squareup.okio:okio:3.19.0")
 
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
