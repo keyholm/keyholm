@@ -1051,6 +1051,30 @@
     {
       "type": "android",
       "info": {
+        "package_name": "com.cloudmosa.puffinSecureBrowser",
+        "signatures": [
+          {
+            "build": "release",
+            "cert_fingerprint_sha256": "AA:FE:32:67:2A:42:C0:65:16:06:40:A0:90:DE:41:A5:98:8E:CC:DD:0D:BE:B2:5C:6D:D0:D3:01:A6:FD:27:F0"
+          }
+        ]
+      }
+    },
+    {
+      "type": "android",
+      "info": {
+        "package_name": "com.ddu.browser.oversea",
+        "signatures": [
+          {
+            "build": "release",
+            "cert_fingerprint_sha256": "C7:47:D6:7E:BA:B1:1A:94:E5:9A:DB:AA:1D:A6:33:D0:5D:79:A9:C4:1E:D7:F4:75:94:59:4D:BB:7F:AC:73:69"
+          }
+        ]
+      }
+    },
+    {
+      "type": "android",
+      "info": {
         "package_name": "com.iode.firefox",
         "signatures": [
           {
