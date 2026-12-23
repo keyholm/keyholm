@@ -106,7 +106,9 @@ android {
         unitTests.isIncludeAndroidResources = true
     }
     lint {
-        if (!providers.gradleProperty("checkDependencyVersions").isPresent) {
+        if (providers.gradleProperty("checkDependencyVersions").isPresent) {
+            enable += "NewerVersionAvailable"
+        } else {
             disable += "GradleDependency"
         }
         warningsAsErrors = true

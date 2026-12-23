@@ -35,6 +35,10 @@ run = "gradle --refresh-dependencies --write-locks --write-verification-metadata
 description = "Run spotless and check"
 run = "gradle spotlessApply && gradle check"
 
+[tasks.check-dependency-versions]
+description = "Fail on dependencies with newer versions available"
+run = "gradle -PcheckDependencyVersions lint"
+
 [tasks.generate-keystore]
 description = "Generate the release signing keystore, storing its password in the Secret Service keyring, if it doesn't already exist"
 usage = '''

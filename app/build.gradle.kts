@@ -147,8 +147,9 @@ android {
     lint {
         disable += "ChromeOsAbiSupport"
         baseline = file("lint-baseline.xml")
-        // Only releases fail on newer dependency versions
-        if (!providers.gradleProperty("checkDependencyVersions").isPresent) {
+        if (providers.gradleProperty("checkDependencyVersions").isPresent) {
+            enable += "NewerVersionAvailable"
+        } else {
             disable += "GradleDependency"
         }
         warningsAsErrors = true
