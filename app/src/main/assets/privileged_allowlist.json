@@ -1027,6 +1027,30 @@
     {
       "type": "android",
       "info": {
+        "package_name": "com.browser.red",
+        "signatures": [
+          {
+            "build": "release",
+            "cert_fingerprint_sha256": "76:B4:5A:BA:51:25:47:28:A4:78:5B:30:FB:90:B1:FF:A9:02:F8:D1:AA:A9:DC:67:91:8E:33:D4:21:C0:D5:CF"
+          }
+        ]
+      }
+    },
+    {
+      "type": "android",
+      "info": {
+        "package_name": "com.keepbrowser",
+        "signatures": [
+          {
+            "build": "release",
+            "cert_fingerprint_sha256": "45:EB:E2:61:74:53:F5:56:36:9E:EC:39:BD:38:64:AC:C0:7A:0B:A7:39:5A:21:16:1F:02:1E:A8:A9:13:3D:F1"
+          }
+        ]
+      }
+    },
+    {
+      "type": "android",
+      "info": {
         "package_name": "com.iode.firefox",
         "signatures": [
           {
