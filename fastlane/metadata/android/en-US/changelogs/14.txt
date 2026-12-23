@@ -1,7 +1,7 @@
 - Custom privileged apps: treat apps you trust like a browser
 
-  This decision lets an app be a client for any relying party
-  and thus you are trusting it not to ask you to sign in and then impersonate you.
+  A privilegd app can be a client for any relying party
+  and you are trusting it not to impersonate you.
 - Simplified native app trust behavior: always uses built in list of exceptions
 
   Allow all/Deny all are gone, it's still possible to add unknown app/RP combos as exceptions
