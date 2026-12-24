@@ -1,7 +1,6 @@
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.ProjectLayout
-import org.gradle.api.provider.ProviderFactory
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.OutputDirectory
@@ -18,13 +17,8 @@ abstract class BuildPxpNative
     @Inject
     constructor(
         layout: ProjectLayout,
-        providers: ProviderFactory,
     ) : DefaultTask() {
         private val crate = layout.projectDirectory.dir("pxp-crypto")
-        private val cargoHome =
-            providers
-                .environmentVariable("CARGO_HOME")
-                .orElse(providers.environmentVariable("HOME").map { "$it/.cargo" })
 
         init {
             crateSources.convention(crate.file("Cargo.toml"), crate.file("Cargo.lock"), crate.dir("src").asFileTree)
@@ -50,7 +44,6 @@ abstract class BuildPxpNative
             exec.exec {
                 workingDir = crate.asFile
                 environment("ANDROID_NDK_HOME", ndkDirectory.get().asFile.absolutePath)
-                environment("RUSTFLAGS", "--remap-path-prefix=${cargoHome.get()}=/cargo")
                 commandLine(
                     "cargo",
                     "ndk",
