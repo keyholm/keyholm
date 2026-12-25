@@ -63,6 +63,7 @@ import arrow.core.Either
 import arrow.core.NonEmptyList
 import arrow.core.getOrElse
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -119,6 +120,14 @@ private fun MainNavDisplay(
     density: Density,
     snackbarHostState: SnackbarHostState,
 ) {
+    // This is for when multiple rows are swiped before the prompt shows up
+    val confirmationQueue = remember { Channel<DeleteConfirmationRequest>(Channel.UNLIMITED) }
+    HandleDeleteConfirmations(
+        confirmationQueue = confirmationQueue,
+        cryptoPrompt = cryptoPrompt,
+        reportError = viewModel.reportError,
+    )
+
     NavDisplay(
         backStack = backStack,
         onBack = { backStack.removeLastOrNull() },
@@ -131,20 +140,20 @@ private fun MainNavDisplay(
         predictivePopTransitionSpec = {
             sharedAxisEnter(density, reverse = true).togetherWith(sharedAxisExit(density, reverse = true))
         },
-        entryProvider = mainEntryProvider(viewModel, cryptoPrompt, backStack, snackbarHostState),
+        entryProvider = mainEntryProvider(viewModel, confirmationQueue, backStack, snackbarHostState),
     )
 }
 
 private fun mainEntryProvider(
     viewModel: MainViewModel,
-    cryptoPrompt: CryptoPrompt,
+    confirmationQueue: Channel<DeleteConfirmationRequest>,
     backStack: NavBackStack<NavKey>,
     snackbarHostState: SnackbarHostState,
 ) = entryProvider {
     entry<MainRoute> {
         MainScreen(
             viewModel = viewModel,
-            cryptoPrompt = cryptoPrompt,
+            confirmationQueue = confirmationQueue,
             snackbarHostState = snackbarHostState,
             onOpenSettings = { backStack.add(SettingsRoute) },
             onOpenDetails = { record -> backStack.add(PasskeyDetailsRoute(record.credentialId)) },

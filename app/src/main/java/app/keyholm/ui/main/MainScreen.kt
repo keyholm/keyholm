@@ -20,7 +20,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -34,7 +33,6 @@ import app.keyholm.R
 import app.keyholm.iconpack.IconPack
 import app.keyholm.store.MigrationPlaceholder
 import app.keyholm.store.PasskeyRecord
-import app.keyholm.ui.common.CryptoPrompt
 import app.keyholm.ui.common.rememberAppIcon
 import app.keyholm.ui.theme.titleColor
 import kotlinx.coroutines.channels.Channel
@@ -172,9 +170,9 @@ private fun PasskeyListContent(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(
+internal fun MainScreen(
     viewModel: MainViewModel = viewModel(),
-    cryptoPrompt: CryptoPrompt,
+    confirmationQueue: Channel<DeleteConfirmationRequest>,
     snackbarHostState: SnackbarHostState,
     onOpenSettings: () -> Unit,
     onOpenDetails: (PasskeyRecord) -> Unit,
@@ -189,8 +187,6 @@ fun MainScreen(
         viewModel.placeholderDeletes.undoAll()
     }
 
-    // This is for when multiple rows are swiped before the prompt shows up
-    val confirmationQueue = remember { Channel<DeleteConfirmationRequest>(Channel.UNLIMITED) }
     val requestPasskeyDeleteConfirmation =
         passkeyDeleteRequester(confirmationQueue, uiState.settings.preferRpName, viewModel.pendingDeletes::planFor)
     val scope = rememberCoroutineScope()
@@ -219,12 +215,6 @@ fun MainScreen(
                     onCancelDelete = viewModel.placeholderDeletes::cancel,
                 ),
         )
-
-    HandleDeleteConfirmations(
-        confirmationQueue = confirmationQueue,
-        cryptoPrompt = cryptoPrompt,
-        reportError = viewModel.reportError,
-    )
 
     Scaffold(topBar = { MainTopBar(onOpenSettings) }) { innerPadding ->
         PasskeyListContent(uiState, iconPack, innerPadding, listActions)
