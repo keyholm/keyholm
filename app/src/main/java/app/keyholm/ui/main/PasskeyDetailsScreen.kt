@@ -275,25 +275,12 @@ private fun PasskeyDetailsContent(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PasskeyDetailsScreen(
-    credentialId: CredentialId,
+private fun PasskeyRecordDetails(
+    record: PasskeyRecord,
+    uiState: MainUiState.Ready,
     viewModel: MainViewModel,
-    snackbarHostState: SnackbarHostState,
     onBack: () -> Unit,
 ) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val uiState = state as? MainUiState.Ready ?: return
-    val passkeys = uiState.passkeys
-    val record =
-        if (passkeys is Stored.Available) {
-            passkeys.value.find { it.credentialId == credentialId }
-        } else {
-            null
-        }
-    if (record == null) {
-        LaunchedEffect(Unit) { onBack() }
-        return
-    }
     val details = uiState.details
     val open = if (details is PasskeyDetails.Open && details.credentialId == record.credentialId) details else null
     val authenticators = open?.authenticators ?: Loadable.Loading
@@ -305,7 +292,6 @@ internal fun PasskeyDetailsScreen(
     DisposableEffect(Unit) {
         onDispose { viewModel.details.clear() }
     }
-    RenameUndoSnackbars(viewModel, snackbarHostState)
 
     val preferRpName = uiState.settings.preferRpName
     val iconPack by viewModel.iconPacks.pack.collectAsStateWithLifecycle()
@@ -337,4 +323,28 @@ internal fun PasskeyDetailsScreen(
             onDismiss = { showAttestationDialog = false },
         )
     }
+}
+
+@Composable
+internal fun PasskeyDetailsScreen(
+    credentialId: CredentialId,
+    viewModel: MainViewModel,
+    snackbarHostState: SnackbarHostState,
+    onBack: () -> Unit,
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val uiState = state as? MainUiState.Ready ?: return
+    val passkeys = uiState.passkeys
+    val record =
+        if (passkeys is Stored.Available) {
+            passkeys.value.find { it.credentialId == credentialId }
+        } else {
+            null
+        }
+    if (record == null) {
+        LaunchedEffect(Unit) { onBack() }
+        return
+    }
+    RenameUndoSnackbars(viewModel, snackbarHostState)
+    PasskeyRecordDetails(record, uiState, viewModel, onBack)
 }
