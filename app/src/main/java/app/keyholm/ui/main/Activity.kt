@@ -187,8 +187,9 @@ private fun mainEntryProvider(
         PasskeyDetailsScreen(
             credentialId = route.credentialId,
             viewModel = viewModel,
+            confirmationQueue = confirmationQueue,
             snackbarHostState = snackbarHostState,
-            onBack = { backStack.removeLastOrNull() },
+            onBack = { backStack.remove(route) },
         )
     }
 }

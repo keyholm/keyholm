@@ -47,6 +47,7 @@ import app.keyholm.ui.common.requesterText
 import app.keyholm.ui.common.truncated
 import app.keyholm.util.sha256
 import com.google.protobuf.ByteString
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
@@ -206,8 +207,10 @@ private fun PasskeyDetailsTopBar(
     preferRpName: Boolean,
     onBack: () -> Unit,
     onOpen: () -> Unit,
+    onDelete: (reset: () -> Unit) -> Unit,
 ) {
     val title = if (preferRpName && rp.name.isNotEmpty()) rp.name.truncated() else rp.id.value
+    var deleteRequested by remember { mutableStateOf(false) }
     TopAppBar(
         title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         navigationIcon = {
@@ -216,6 +219,16 @@ private fun PasskeyDetailsTopBar(
         actions = {
             IconButton(onClick = onOpen) {
                 Icon(painterResource(R.drawable.ic_open_in_new_24dp), contentDescription = "Open RP or app")
+            }
+            IconButton(
+                onClick = {
+                    if (!deleteRequested) {
+                        deleteRequested = true
+                        onDelete { deleteRequested = false }
+                    }
+                },
+            ) {
+                Icon(painterResource(R.drawable.ic_delete_24dp), contentDescription = "Delete")
             }
         },
     )
@@ -258,6 +271,7 @@ private fun PasskeyRecordDetails(
     record: PasskeyRecord,
     uiState: MainUiState.Ready,
     viewModel: MainViewModel,
+    confirmationQueue: Channel<DeleteConfirmationRequest>,
     onBack: () -> Unit,
 ) {
     val details = uiState.details
@@ -277,7 +291,18 @@ private fun PasskeyRecordDetails(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val onOpen: () -> Unit = { scope.launch { context.startActivity(viewModel.details.openPasskeyCallerIntent(record)) } }
-    Scaffold(topBar = { PasskeyDetailsTopBar(record.rp, preferRpName, onBack, onOpen) }) { innerPadding ->
+    val requestDeleteConfirmation = passkeyDeleteRequester(confirmationQueue, preferRpName, viewModel.pendingDeletes::planFor)
+    val onDelete: (reset: () -> Unit) -> Unit = { reset ->
+        requestDeleteConfirmation(
+            record,
+            {
+                viewModel.pendingDeletes.start(record)
+                onBack()
+            },
+            reset,
+        )
+    }
+    Scaffold(topBar = { PasskeyDetailsTopBar(record.rp, preferRpName, onBack, onOpen, onDelete) }) { innerPadding ->
         PasskeyDetailsContent(
             record,
             authenticators = authenticators,
@@ -308,6 +333,7 @@ private fun PasskeyRecordDetails(
 internal fun PasskeyDetailsScreen(
     credentialId: CredentialId,
     viewModel: MainViewModel,
+    confirmationQueue: Channel<DeleteConfirmationRequest>,
     snackbarHostState: SnackbarHostState,
     onBack: () -> Unit,
 ) {
@@ -325,5 +351,5 @@ internal fun PasskeyDetailsScreen(
         return
     }
     RenameUndoSnackbars(viewModel, snackbarHostState)
-    PasskeyRecordDetails(record, uiState, viewModel, onBack)
+    PasskeyRecordDetails(record, uiState, viewModel, confirmationQueue, onBack)
 }
