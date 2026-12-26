@@ -157,6 +157,12 @@ android {
     }
 }
 
+kotlin {
+    compilerOptions {
+        allWarningsAsErrors = true
+    }
+}
+
 // Robolectric reflects into JDK internals that JPMS keeps closed by default.
 tasks.withType<Test>().configureEach {
     jvmArgs(

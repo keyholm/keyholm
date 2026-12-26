@@ -44,9 +44,7 @@ internal fun LockScreen(
             PromptUnlock(viewModel, cryptoPrompt)
         }
 
-        Lock.None -> {
-            Unit
-        }
+        Lock.None -> {}
     }
 }
 
