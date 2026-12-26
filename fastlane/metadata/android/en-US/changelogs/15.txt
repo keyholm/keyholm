@@ -1,0 +1,7 @@
+- Delete passkey button on details page, in addition to left swipe on the main page
+- Releases are now signed with a hybrid post-quantum v3.2 signature block.
+
+  If you are using Android 17 and run into any issues, either updating or installing, please let me know!
+
+  Note that for this release, the hybrid post-quantum signature block still allows a rollback. This means
+  either signature permits an update for now.
