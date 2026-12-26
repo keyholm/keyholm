@@ -13,7 +13,7 @@ import javax.inject.Inject
 
 buildscript {
     repositories { google() }
-    dependencies { classpath("com.android.tools.build:apksig:9.5.3") }
+    dependencies { classpath("com.android.tools.build:apksig:9.7.0-alpha01") }
 }
 
 abstract class VerifyAssetLinks : DefaultTask() {
@@ -29,13 +29,19 @@ abstract class VerifyAssetLinks : DefaultTask() {
         val apkFile = layout.projectDirectory.file(apk.get()).asFile
         val result = ApkVerifier.Builder(apkFile).build().verify()
         check(result.isVerified) { "APK signature does not verify: ${result.errors}" }
+        check(result.isVerifiedUsingV32Scheme) { "APK has no v3.2 hybrid signature" }
+        val hybridSigner = result.v32SchemeSigner
+        val certs =
+            result.v3SchemeSigners.map { it.certificate } +
+                hybridSigner.classicalSignerInfo.certificate +
+                hybridSigner.pqcSignerInfo.certificate
         val packageName =
             RandomAccessFile(apkFile, "r").use {
                 ApkUtils.getPackageNameFromBinaryAndroidManifest(ApkUtils.getAndroidManifest(DataSources.asDataSource(it)))
             }
         // Turn package id into domain
         val site = "https://" + packageName.split('.').reversed().joinToString(".")
-        for (cert in result.signerCertificates) {
+        for (cert in certs) {
             val fingerprint = MessageDigest.getInstance("SHA-256").digest(cert.encoded).joinToString(":") { "%02X".format(it) }
             val query =
                 mapOf(

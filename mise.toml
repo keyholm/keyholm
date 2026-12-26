@@ -70,8 +70,40 @@ echo "Generated release signing key at $keystore, password stored in the keyring
 echo "Back up both. Losing either means you can never publish an update signed the same way again."
 '''
 
+[tasks.generate-hybrid-keys]
+description = "Generate the classical and post-quantum keys for APK Signature Scheme v3.2 in the release signing keystore, if they don't already exist"
+run = '''
+set -euo pipefail
+keystore=app/release.keystore
+if [ ! -e "$keystore" ]; then
+  echo "$keystore doesn't exist, run generate-keystore first."
+  exit 1
+fi
+password=$(secret-tool lookup package app.keyholm kind signing-key)
+generate() {
+  local alias="$1"
+  shift
+  if keytool -list -keystore "$keystore" -storepass "$password" -alias "$alias" >/dev/null 2>&1; then
+    echo "$alias already exists in $keystore, skipping."
+    return
+  fi
+  keytool -genkeypair \
+    -keystore "$keystore" \
+    -storepass "$password" \
+    -alias "$alias" \
+    -keypass "$password" \
+    "$@" \
+    -validity 10000 \
+    -dname "CN=Keyholm"
+  echo "Generated $alias in $keystore."
+}
+generate keyholm-hybrid-classical -keyalg EC -groupname secp384r1
+generate keyholm-hybrid-pqc -keyalg ML-DSA -groupname ML-DSA-87
+echo "Back up $keystore again. Losing it means you can never publish an update signed the same way again."
+'''
+
 [tasks.sign-release]
-description = "Sign the unsigned reproducible release APK with the release key, then prove it differs only by the signature"
+description = "Sign the unsigned reproducible release APK with the release key and the hybrid keys, then prove it differs only by the signature"
 dir = "{{cwd}}"
 usage = '''
 arg "<unsigned>" help="path to the unsigned release APK"
@@ -79,21 +111,51 @@ arg "<unsigned>" help="path to the unsigned release APK"
 run = '''
 set -euo pipefail
 unsigned="$usage_unsigned"
+keystore="{{config_root}}/app/release.keystore"
+password=$(secret-tool lookup package app.keyholm kind signing-key)
+lineages=$(mktemp -d)
+trap 'rm -rf "$lineages"' EXIT
 
-secret-tool lookup package app.keyholm kind signing-key | apksigner sign \
+for role in classical pqc; do
+  printf '%s\n%s\n' "$password" "$password" | apksigner rotate \
+    --out "$lineages/$role" \
+    --old-signer \
+    --ks "$keystore" \
+    --ks-key-alias keyholm \
+    --ks-pass stdin \
+    --set-rollback true \
+    --new-signer \
+    --ks "$keystore" \
+    --ks-key-alias "keyholm-hybrid-$role" \
+    --ks-pass stdin
+done
+
+printf '%s\n%s\n%s\n' "$password" "$password" "$password" | apksigner sign \
   --v1-signing-enabled false \
   --v2-signing-enabled false \
   --v3-signing-enabled true \
   --v4-signing-enabled false \
   --alignment-preserved \
-  --ks "{{config_root}}/app/release.keystore" \
+  --ks "$keystore" \
   --ks-key-alias keyholm \
   --ks-pass stdin \
+  --next-signer \
+  --ks "$keystore" \
+  --ks-key-alias keyholm-hybrid-classical \
+  --ks-pass stdin \
+  --signer-lineage "$lineages/classical" \
+  --hybrid-signer-role classical \
+  --next-signer \
+  --ks "$keystore" \
+  --ks-key-alias keyholm-hybrid-pqc \
+  --ks-pass stdin \
+  --signer-lineage "$lineages/pqc" \
+  --hybrid-signer-role pqc \
   --out keyholm.apk \
   "$unsigned"
 
 apksigner verify --print-certs -v keyholm.apk
 apksigcopier compare keyholm.apk "$unsigned" --unsigned
 
-echo "OK: keyholm.apk is the reproducible build plus a v3 signature"
+echo "OK: keyholm.apk is the reproducible build plus a v3 and a v3.2 signature"
 '''

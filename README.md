@@ -93,6 +93,12 @@ and F-Droid APKs are signed with the same key so you can switch back and forth!
 
 ### Verification
 
+Keyholm releases are signed, starting with v0.5.0, with a hybrid post-quantum v3.2 signature
+(ECDSA P-384 and ML-DSA-87).
+Android 17 and above recognize these signatures while older versions fall back to
+the purely classical signature (ECDSA P-256). The new signature block still allows rollbacks
+for now, so either signature is enough to permit an update.
+
 Verify APK signatures with
 [apksigner](https://developer.android.com/tools/apksigner#options-verify):
 
@@ -104,17 +110,19 @@ The output should include:
 
 ```
 Verifies
-Verified using v1 scheme (JAR signing): false
-Verified using v2 scheme (APK Signature Scheme v2): false
 Verified using v3 scheme (APK Signature Scheme v3): true
-Number of signers: 1
+Verified using v3.2 scheme (APK Signature Scheme v3.2): true
 ```
 
-and the signer should be this certificate:
+and the signers should be these certificates:
 
 ```
-Signer #1 certificate DN: CN=Keyholm
-Signer #1 certificate SHA-256 digest: 9185c957794a7ff443f5bd453b1c913d80bad0d09d14882e1df281c681f0a92e
+V3.2 Hybrid Classical Signer: certificate DN: CN=Keyholm
+V3.2 Hybrid Classical Signer: certificate SHA-256 digest: 778c2f8d9826c2a0256a1edc73f3d23f95ac09ee55c190822657840bc54946e3
+V3.2 Hybrid PQC Signer: certificate DN: CN=Keyholm
+V3.2 Hybrid PQC Signer: certificate SHA-256 digest: 5d8b0fdd8229c8992b20edd7b5c57f61e2a809b8674aa0c95aa01b44c0318e34
+V3.0 Signer: certificate DN: CN=Keyholm
+V3.0 Signer: certificate SHA-256 digest: 9185c957794a7ff443f5bd453b1c913d80bad0d09d14882e1df281c681f0a92e
 ```
 
 ## Building
