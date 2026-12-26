@@ -185,13 +185,11 @@ However, `root` cannot get to the passkey private key material or extract it.
 
 ## Roadmap
 
-### v1
-
-#### Security
+### Security
 
 - Biometrics/device credential for store encryption
 
-#### NFC PXP initiation
+### NFC PXP initiation
 
 I don't know of a client that implements it but it's possible to use NFC instead
 of scanning a QR code to authenticate on another machine. I'd like to support
