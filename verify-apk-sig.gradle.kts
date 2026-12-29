@@ -13,7 +13,7 @@ import javax.inject.Inject
 
 buildscript {
     repositories { google() }
-    dependencies { classpath("com.android.tools.build:apksig:9.7.0-alpha01") }
+    dependencies { classpath("com.android.tools.build:apksig:9.7.0-alpha02") }
 }
 
 abstract class VerifyAssetLinks : DefaultTask() {
