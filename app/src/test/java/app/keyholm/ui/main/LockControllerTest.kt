@@ -30,7 +30,7 @@ class LockControllerTest {
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val storeKeys =
         softwareStoreKeyRepository(File(context.cacheDir, "lock_controller_${System.nanoTime()}/store_keyset.pb"), scope)
-    private val passwordUnlocks = AtomicInteger()
+    private val unlocks = AtomicInteger()
 
     @After
     fun tearDown() =
@@ -39,7 +39,7 @@ class LockControllerTest {
             scope.coroutineContext.job.join()
         }
 
-    private fun controller() = LockController(storeKeys, scope) { passwordUnlocks.incrementAndGet() }
+    private fun controller() = LockController(storeKeys, scope) { unlocks.incrementAndGet() }
 
     private suspend fun LockController.current(): Lock = withTimeout(TIMEOUT_MS) { state.first() }
 
@@ -63,7 +63,7 @@ class LockControllerTest {
         }
 
     @Test
-    fun successfulUnlockClearsThePrompt() =
+    fun successfulUnlockClearsThePromptAndNotifies() =
         runBlocking<Unit> {
             val controller = controller()
             assertThat(controller.current()).isEqualTo(Lock.NeedPrompt)
@@ -71,6 +71,7 @@ class LockControllerTest {
             controller.unlockWith { true }
 
             assertThat(controller.current()).isEqualTo(Lock.None)
+            assertThat(unlocks.get()).isEqualTo(1)
         }
 
     @Test
@@ -82,6 +83,7 @@ class LockControllerTest {
             controller.unlockWith { false }
 
             assertThat(controller.current()).isEqualTo(Lock.NeedPrompt)
+            assertThat(unlocks.get()).isEqualTo(0)
         }
 
     @Test
@@ -140,7 +142,7 @@ class LockControllerTest {
             controller.passwordUnlocked()
 
             assertThat(controller.current()).isEqualTo(Lock.None)
-            assertThat(passwordUnlocks.get()).isEqualTo(1)
+            assertThat(unlocks.get()).isEqualTo(1)
         }
 
     @Test
