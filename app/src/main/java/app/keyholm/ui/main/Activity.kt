@@ -258,7 +258,8 @@ private fun MainContent(importEntries: NonEmptyList<MigrationExportEntry>?) {
         viewModel.placeholderDeletes.resume()
     }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP, ProcessLifecycleOwner.get()) { viewModel.lock.lockIfIdle() }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.setForeground(true) }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { viewModel.setForeground(false) }
 
     // Launchers must be registered unconditionally
     val cryptoPrompt = rememberCryptoPrompt()

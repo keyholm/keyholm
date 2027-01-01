@@ -27,15 +27,11 @@ import app.keyholm.store.PasskeyRecord
 import app.keyholm.store.PasskeyRepository
 import app.keyholm.store.PrivilegedAppRepository
 import app.keyholm.store.PrivilegedApps
-import app.keyholm.store.StoredRecordException
 import app.keyholm.store.encrypted.StoreProtection
-import app.keyholm.store.isStoreLocked
-import app.keyholm.store.isStoreUnrecoverable
 import app.keyholm.store.writeStore
 import app.keyholm.ui.common.ErrorMessages
 import app.keyholm.ui.pxp.isPxpActivityEnabled
 import app.keyholm.ui.pxp.setPxpActivityEnabled
-import app.keyholm.util.logger
 import app.keyholm.webauthn.AssetLinkStatement
 import app.keyholm.webauthn.PrivilegedAllowlist
 import app.keyholm.webauthn.parsePrivilegedAllowlist
@@ -47,14 +43,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -157,7 +150,6 @@ class MainViewModel internal constructor(
 ) : AndroidViewModel(application) {
     constructor(application: Application) : this(application, Dispatchers.IO, Dispatchers.Default)
 
-    private val log = logger()
     private val settingsRepo = SettingsRepository(application)
     private val passkeyRepo = PasskeyRepository(application)
     private val migrationRepo = MigrationRepository(application)
@@ -200,20 +192,16 @@ class MainViewModel internal constructor(
             }
         }
 
-    private fun <T> Flow<T>.stored(): Flow<Stored<T>> =
-        map<T, Stored<T>> { Stored.Available(it) }.retryWhen { e, _ ->
-            if (e.isStoreLocked()) log.w(e) { "store read failed, locked" } else log.e(e) { "store read failed" }
-            emit(
-                when {
-                    e.isStoreLocked() -> Stored.Locked
-                    e.isStoreUnrecoverable() -> Stored.Unrecoverable
-                    e is StoredRecordException -> Stored.Unrecognized
-                    else -> Stored.Unavailable
-                },
-            )
-            refreshTicks.drop(1).first()
-            true
+    private val foreground = MutableStateFlow(false)
+
+    // With a password, the lock screen takes over and unlocking refreshes. Reopening before the password key is
+    // forgotten would leave the stores open behind it.
+    private val canReopenStores: Flow<Boolean> =
+        combine(foreground, storeKeys.protection) { foreground, protection ->
+            foreground && protection == StoreProtection.Device
         }
+
+    private fun <T> Flow<T>.stored(): Flow<Stored<T>> = stored(refreshTicks, canReopenStores)
 
     private val storesState: Flow<StoresState> =
         combine(
@@ -307,6 +295,11 @@ class MainViewModel internal constructor(
             reportError(if (rotated) MESSAGE_DEK_ROTATED else ErrorMessages.DEK_ROTATION_FAILED)
             refresh()
         }
+    }
+
+    fun setForeground(resumed: Boolean) {
+        foreground.value = resumed
+        if (resumed) refresh()
     }
 
     fun refresh() {

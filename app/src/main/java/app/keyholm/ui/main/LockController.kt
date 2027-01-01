@@ -24,7 +24,7 @@ internal fun effectiveLock(
 internal class LockController(
     storeKeys: StoreKeyRepository,
     scope: CoroutineScope,
-    private val onPasswordUnlocked: () -> Unit,
+    private val onUnlocked: () -> Unit,
 ) {
     private val lock = MutableStateFlow<Lock?>(null)
     private var unlocking = false
@@ -48,7 +48,7 @@ internal class LockController(
     suspend fun unlockWith(authenticate: suspend () -> Boolean) {
         unlocking = true
         try {
-            if (authenticate()) lock.compareAndSet(Lock.NeedPrompt, Lock.None)
+            if (authenticate() && lock.compareAndSet(Lock.NeedPrompt, Lock.None)) onUnlocked()
         } finally {
             unlocking = false
         }
@@ -62,7 +62,7 @@ internal class LockController(
 
     fun passwordUnlocked() {
         lock.value = Lock.None
-        onPasswordUnlocked()
+        onUnlocked()
     }
 
     fun settingPassword() {
