@@ -12,7 +12,6 @@ import arrow.core.NonEmptySet
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 import java.time.Instant
@@ -26,7 +25,7 @@ class DeniedNativeAppRepository internal constructor(
     constructor(context: Context) : this((context.applicationContext as Application).stores.deniedNativeApps)
 
     val nativeApps: Flow<DeniedNativeApps> =
-        dataStore.data.map { it.toDomain() }.flowOn(dispatcher)
+        dataStore.data.map { it.toDomain() }.flowOnKeepingFailures(dispatcher)
 
     val accepted: Flow<Map<RpId, List<AssetLinkStatement>>> = nativeApps.map { it.accepted }
 

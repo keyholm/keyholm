@@ -8,7 +8,6 @@ import app.keyholm.webauthn.AssetLinkStatement
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 import java.time.Instant
@@ -22,7 +21,7 @@ class PrivilegedAppRepository internal constructor(
     constructor(context: Context) : this((context.applicationContext as Application).stores.privilegedApps)
 
     val privilegedApps: Flow<PrivilegedApps> =
-        dataStore.data.map { it.toDomain() }.flowOn(dispatcher)
+        dataStore.data.map { it.toDomain() }.flowOnKeepingFailures(dispatcher)
 
     val accepted: Flow<List<AssetLinkStatement>> = privilegedApps.map { it.accepted }
 
