@@ -10,6 +10,9 @@ import app.keyholm.ctap.RpId
 import app.keyholm.ctap.UserHandle
 import app.keyholm.ctap.WebAuthnAlgorithm
 import app.keyholm.keystore.KeySecurityLevel
+import app.keyholm.store.encrypted.TestStoreKeys
+import app.keyholm.store.encrypted.crypto.newStoreKeyset
+import app.keyholm.store.encrypted.encryptedDataStore
 import app.keyholm.store.proto.PasskeyRecordsProto
 import app.keyholm.webauthn.PackageName
 import com.google.common.truth.Truth.assertThat
@@ -18,9 +21,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,6 +36,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import java.io.File
 import java.time.Instant
+
+private const val TIMEOUT_MS = 5_000L
+private const val HANDLING_MS = 200L
 
 @RunWith(RobolectricTestRunner::class)
 class PasskeyRepositoryTest {
@@ -271,5 +282,34 @@ class PasskeyRepositoryTest {
 
             assertThat(summary.count).isEqualTo(3)
             assertThat(summary.lastUsedTime).isEqualTo(Instant.ofEpochMilli(3_000L))
+        }
+
+    @Test
+    fun storeClosedWhileAReadIsStillHandledFailsTheReadDownstream() =
+        runBlocking<Unit> {
+            val store =
+                encryptedDataStore(
+                    context,
+                    "passkeys_${System.nanoTime()}.pb",
+                    PasskeyRecordsSerializer,
+                    TestStoreKeys(newStoreKeyset()),
+                    Dispatchers.IO,
+                )
+            val repo = PasskeyRepository(store, { deletedKeys.add(it) }, Dispatchers.Default)
+            val seen = mutableListOf<String>()
+
+            withTimeout(TIMEOUT_MS) {
+                repo.passkeys
+                    .map { "read ${it.size}" }
+                    .catch { seen += "failed, locked: ${it.isStoreLocked()}" }
+                    .collect {
+                        seen += it
+                        // Close the store while this value is still handled
+                        launch { store.close() }
+                        delay(HANDLING_MS)
+                    }
+            }
+
+            assertThat(seen).containsExactly("read 0", "failed, locked: true").inOrder()
         }
 }

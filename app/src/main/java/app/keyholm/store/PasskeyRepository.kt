@@ -12,7 +12,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -49,7 +48,7 @@ class PasskeyRepository internal constructor(
     val passkeys: Flow<List<PasskeyRecord>> =
         dataStore.data
             .map { proto -> proto.recordsList.map { it.toDomain() } }
-            .flowOn(dispatcher)
+            .flowOnKeepingFailures(dispatcher)
 
     val activePasskeys: Flow<List<PasskeyRecord>> =
         passkeys.map { records -> records.filter { it.lifecycle is RecordLifecycle.Active } }

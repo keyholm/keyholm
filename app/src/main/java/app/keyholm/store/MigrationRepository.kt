@@ -8,7 +8,6 @@ import app.keyholm.store.proto.MigrationPlaceholdersProto
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 
@@ -23,7 +22,7 @@ class MigrationRepository internal constructor(
     val placeholders: Flow<List<MigrationPlaceholder>> =
         dataStore.data
             .map { proto -> proto.placeholdersList.map { it.toDomain() } }
-            .flowOn(dispatcher)
+            .flowOnKeepingFailures(dispatcher)
 
     suspend fun addAll(records: List<MigrationPlaceholder>): Result<Unit> {
         if (records.isEmpty()) return Result.success(Unit)
